@@ -51,6 +51,20 @@ describe('a position comes back', () => {
     expect(readConsoleLocation(BASE)).toMatchObject({ snapin: 'directory', dn: BASE })
   })
 
+  it('opens at the configured start when nothing is stored', () => {
+    const start = `OU=Users,OU=Havora,${BASE}`
+    expect(readConsoleLocation(BASE, start)).toMatchObject({ snapin: 'directory', dn: start })
+  })
+
+  it('ignores a start outside the domain', () => {
+    expect(readConsoleLocation(BASE, 'OU=Users,DC=other,DC=test').dn).toBe(BASE)
+  })
+
+  it('prefers the stored position over the configured start', () => {
+    writeConsoleLocation(full)
+    expect(readConsoleLocation(BASE, `OU=Users,${BASE}`).dn).toBe(full.dn)
+  })
+
   it('returns everything it was given', () => {
     writeConsoleLocation(full)
     expect(readConsoleLocation(BASE)).toEqual(full)

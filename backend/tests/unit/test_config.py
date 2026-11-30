@@ -179,6 +179,22 @@ def test_a_protected_ou_that_is_not_a_dn_stops_the_start(
         _settings(monkeypatch, SAMADCON_REALM="example.lan", SAMADCON_PROTECTED_OUS=value)
 
 
+@pytest.mark.parametrize("value", ["OU=Users,OU=Havora", " OU=Users,DC=example,DC=lan ", ""])
+def test_a_start_dn_may_be_relative_or_full(monkeypatch: pytest.MonkeyPatch, value: str):
+    settings = _settings(monkeypatch, SAMADCON_REALM="example.lan", SAMADCON_START_DN=value)
+    assert settings.start_dn == value.strip()
+
+
+@pytest.mark.parametrize("value", ["Users", "OU=Users,Havora", "OU=,DC=example"])
+def test_a_start_dn_that_is_not_a_dn_stops_the_start(
+    monkeypatch: pytest.MonkeyPatch, value: str
+):
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="SAMADCON_START_DN"):
+        _settings(monkeypatch, SAMADCON_REALM="example.lan", SAMADCON_START_DN=value)
+
+
 # The same check as for a target (test_target_validation.py), at start-up:
 # these values go into krb5.conf and smb.conf, and a typo should stop the
 # start with a message, not a broken file.

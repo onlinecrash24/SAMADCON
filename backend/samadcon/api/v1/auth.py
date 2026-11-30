@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import logging
 import threading
-from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
 
-from samadcon.ad import targets
+from samadcon.ad import start, targets
 from samadcon.ad.access import ad_read
 from samadcon.auth import kerberos
 from samadcon.auth.deps import CurrentSession, client_ip, idp_user
@@ -221,7 +220,10 @@ async def _sign_in(
     # here, not on the user's first click.
     try:
         domain = await ad_read(
-            worker, session, lambda conn: asdict(conn.info), label="ldap.connect"
+            worker,
+            session,
+            lambda conn: start.domain_facts(conn, settings.start_dn),
+            label="ldap.connect",
         )
     except SamadconError as exc:
         store.drop(session_id, reason="connect_failed")
@@ -312,7 +314,7 @@ async def session_info(session: CurrentSession) -> dict[str, Any]:
         worker,
         session,
         lambda conn: {
-            "domain": asdict(conn.info),
+            "domain": start.domain_facts(conn, get_settings().start_dn),
             "connection": conn.transport.describe() if conn.transport else None,
         },
         label="ldap.info",

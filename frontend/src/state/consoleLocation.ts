@@ -57,10 +57,13 @@ export interface ConsoleLocation {
   zoneDn: string | null
 }
 
-function fallback(baseDn: string): ConsoleLocation {
+function fallback(baseDn: string, startDn?: string | null): ConsoleLocation {
   return {
     snapin: 'directory',
-    dn: baseDn,
+    // SAMADCON_START_DN, already resolved by the server: a container that
+    // exists in this domain, or the root itself. Checked once more all the
+    // same, like everything else that arrives here.
+    dn: withinDomain(startDn, baseDn) ?? baseDn,
     selectedDn: null,
     showAdvanced: false,
     search: '',
@@ -84,8 +87,8 @@ function knownSnapin(value: unknown): SnapinId | null {
   return found ? found.id : null
 }
 
-export function readConsoleLocation(baseDn: string): ConsoleLocation {
-  const defaults = fallback(baseDn)
+export function readConsoleLocation(baseDn: string, startDn?: string | null): ConsoleLocation {
+  const defaults = fallback(baseDn, startDn)
 
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY)

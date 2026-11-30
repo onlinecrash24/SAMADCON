@@ -103,7 +103,9 @@ function Console() {
   // (see App above), so the domain to validate the stored DNs against is
   // available right here — no effect, and nothing to undo if it turns out to
   // be nonsense.
-  const [restored] = useState(() => readConsoleLocation(baseDn))
+  const [restored] = useState(() =>
+    readConsoleLocation(baseDn, session!.domain.start_dn),
+  )
 
   // The stored selection, until the object behind it has been fetched. Held
   // because the two effects below both run on mount and the writer runs

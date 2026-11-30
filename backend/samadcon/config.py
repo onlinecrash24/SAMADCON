@@ -212,6 +212,11 @@ class Settings(BaseSettings):
     protected_ous: Annotated[list[str], NoDecode] = Field(
         default_factory=list, description="OUs whose objects SAMADCON shows but does not change"
     )
+    # Where the console opens after sign-in, instead of the domain root. A
+    # convenience for a domain whose people live in one OU: it changes where
+    # the list starts, not what may be seen. Relative to the domain
+    # ("OU=Users,OU=Havora") or a full DN; ad/start.py resolves it.
+    start_dn: str = Field(default="", description="Container the console opens at")
 
     # --- Samba ------------------------------------------------------------
     smb_conf: Path = Path("/etc/samadcon/smb.conf")
@@ -368,6 +373,19 @@ class Settings(BaseSettings):
                     "OU=Name,DC=example,DC=lan. Separate several with semicolons."
                 )
         return entries
+
+    @field_validator("start_dn", mode="before")
+    @classmethod
+    def _check_start_dn(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        text = value.strip()
+        if text and not _is_dn(text):
+            raise ValueError(
+                f"SAMADCON_START_DN: {text!r} is not a DN such as OU=Users,OU=Havora "
+                "or OU=Users,DC=example,DC=lan."
+            )
+        return text
 
     @model_validator(mode="after")
     def _proxy_user_reachable(self) -> Settings:

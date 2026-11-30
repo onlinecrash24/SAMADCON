@@ -68,6 +68,11 @@ export interface DomainInfo {
   /** The rootDSE's vendorName: Samba names itself, a Windows DC sends none. */
   dc_vendor?: string | null
   dc_vendor_version?: string | null
+  /**
+   * Where the console opens (SAMADCON_START_DN), resolved by the server: an
+   * existing container in this domain, else the root. Absent from older servers.
+   */
+  start_dn?: string
 }
 
 export interface ConnectionTargetInfo {

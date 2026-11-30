@@ -666,6 +666,7 @@ und ermittelt die Domäne daraus.
 | `SAMADCON_RESERVED_PREFIXES` | leer | Präfixe, die SAMADCON nicht an `sAMAccountName`, `userPrincipalName`, `mail` oder `proxyAddresses` vergibt, durch Kommas getrennt, z. B. `havora-`. Verglichen wird der Teil vor dem `@`, ohne Rücksicht auf Groß- und Kleinschreibung. |
 | `SAMADCON_RESERVED_NAMES` | leer | Ganze Namen, die dort abgelehnt werden, durch Kommas getrennt, z. B. `havora,svc-backup`. Ein Eintrag mit `@` steht für genau eine Adresse. |
 | `SAMADCON_PROTECTED_OUS` | leer | OUs, deren Objekte SAMADCON anzeigt, aber nicht ändert, verschiebt, umbenennt oder löscht, durch **Semikolons** getrennt (ein DN steckt voller Kommas), z. B. `OU=Service,DC=example,DC=lan`. |
+| `SAMADCON_START_DN` | leer | Container, in dem die Konsole nach der Anmeldung öffnet, statt der Domänenwurzel, z. B. `OU=Users,OU=Havora` (relativ zur Domäne) oder ein vollständiger DN. Fehlt der Container oder gehört der DN zu einer anderen Domäne, öffnet sie an der Wurzel. Bestimmt nur den Anfang der Liste, schränkt nichts ein. |
 
 Geprüft wird überall, wo SAMADCON schreibt: in den Dialogen, im Attribut-Editor, beim
 Zurücksetzen des Kennworts und im Reiter Sicherheit. Einen Wert, den ein Konto schon hat, darf es
