@@ -648,7 +648,7 @@ the domain out from it.
 | `SAMADCON_RESERVED_PREFIXES` | empty | Prefixes SAMADCON will not give to `sAMAccountName`, `userPrincipalName`, `mail` or `proxyAddresses`, separated by commas, e.g. `havora-`. Compared with the part before `@`, regardless of case. |
 | `SAMADCON_RESERVED_NAMES` | empty | Whole names refused there, separated by commas, e.g. `havora,svc-backup`. One with `@` in it stands for a single address. |
 | `SAMADCON_PROTECTED_OUS` | empty | OUs whose objects SAMADCON shows but does not change, move, rename or delete, separated by **semicolons** (a DN is full of commas), e.g. `OU=Service,DC=example,DC=lan`. |
-| `SAMADCON_START_DN` | empty | The container the console opens at after sign-in, instead of the domain root, e.g. `OU=Staff,OU=Example` (relative to the domain) or a full DN. A container that does not exist, or a DN of another domain, opens at the root. Only where the list starts, not a restriction. |
+| `SAMADCON_START_DN` | empty | The container the console opens at after sign-in, instead of the domain root, e.g. `OU=Staff,OU=Example` (relative to the domain) or a full DN. A container that does not exist, or a DN of another domain, opens at the root, and the log says so once. Only where the list starts, not a restriction. |
 
 Both are checked wherever SAMADCON writes: the dialogs, the attribute editor, the password reset
 and the security tab. A value an account already has may stay, so `havora-admin` itself remains

@@ -89,6 +89,9 @@ services:
 #      SAMADCON_RESERVED_PREFIXES: "havora-"
 #      SAMADCON_RESERVED_NAMES: "havora,svc-backup"
 #      SAMADCON_PROTECTED_OUS: "OU=Service,DC=example,DC=lan"
+      # Where the console opens after sign-in, instead of the domain root.
+      # Relative to the domain or a full DN. Not a restriction.
+#      SAMADCON_START_DN: "OU=Staff,OU=Example"
     ports:
       # A value written ${NAME:?...} stops the stack when NAME is empty, and
       # says which one — here the port, and below the resolver. Empty, the port
