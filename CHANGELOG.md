@@ -14,6 +14,41 @@ release.
 
 ---
 
+## 0.6.34 — 2026-12-01
+
+Open the console at a container of your choosing.
+
+Contributed by Thorsten Spille (onlinecrash24/SAMADCON#10). Thank you.
+
+New setting SAMADCON_START_DN:
+- The directory opens at this container after sign-in, instead of at the
+  domain root. For a domain whose people live in one OU, which every
+  administrator otherwise clicks down to after each sign-in.
+- Relative to the domain ("OU=Staff,OU=Example") or a full DN.
+- Only where the list starts. Nothing is hidden or refused because of it.
+- A position the tab remembers (F5) still wins.
+- Empty by default; without it nothing changes.
+- A value that is not a DN stops the start with a message.
+
+When the container cannot be used, the console opens at the root as before,
+and the log says why, once per process:
+- the container does not exist (not created yet, renamed, or a typo);
+- the DN belongs to another domain than the one signed in to;
+- the lookup failed.
+
+The setting is one for all domains: with several server profiles, a relative
+DN applies wherever a container of that name exists.
+
+Cost: one more lookup at sign-in and with each session probe.
+
+Both compose files carry a commented example line.
+
+pip-audit and npm audit find no known vulnerabilities.
+
+Images: ghcr.io/onlinecrash24/samadcon:0.6.34, :0.6 and :latest.
+
+---
+
 ## 0.6.33 — 2026-11-21
 
 Eight new security findings about accounts and the domain's own settings.
