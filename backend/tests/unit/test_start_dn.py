@@ -82,3 +82,54 @@ def start_info():
         domain_functional_level=None,
         forest_functional_level=None,
     )
+
+
+# A fallback nobody hears of looks like a setting that does nothing: a typo in
+# the OU's name opened the root, silently. The log now says which case it was.
+
+
+def test_a_container_that_is_not_there_is_logged(caplog: pytest.LogCaptureFixture):
+    with caplog.at_level("WARNING", logger="samadcon.ad.start"):
+        start.resolve(FakeConn(set()), "OU=Staf")
+
+    assert "SAMADCON_START_DN" in caplog.text
+    assert f"OU=Staf,{BASE}" in caplog.text
+    assert "does not exist" in caplog.text
+
+
+def test_a_dn_of_another_domain_is_logged(caplog: pytest.LogCaptureFixture):
+    with caplog.at_level("WARNING", logger="samadcon.ad.start"):
+        start.resolve(FakeConn(set()), "OU=Users,DC=other,DC=lan")
+
+    assert "SAMADCON_START_DN" in caplog.text
+    assert "another domain" in caplog.text
+
+
+def test_a_failing_lookup_is_logged(caplog: pytest.LogCaptureFixture):
+    with caplog.at_level("WARNING", logger="samadcon.ad.start"):
+        start.resolve(FakeConn(set(), fail=True), "OU=Users")
+
+    assert "SAMADCON_START_DN" in caplog.text
+    assert "could not be looked up" in caplog.text
+
+
+def test_a_container_that_is_there_logs_nothing(caplog: pytest.LogCaptureFixture):
+    with caplog.at_level("WARNING", logger="samadcon.ad.start"):
+        start.resolve(FakeConn({f"OU=Users,{BASE}"}), "OU=Users")
+        start.resolve(FakeConn(set()), "")
+
+    assert caplog.text == ""
+
+
+def test_the_same_fallback_is_logged_once(caplog: pytest.LogCaptureFixture):
+    """The session probe resolves it again on every page load."""
+    with caplog.at_level("WARNING", logger="samadcon.ad.start"):
+        for _ in range(3):
+            start.resolve(FakeConn(set()), "OU=Staf")
+
+    assert caplog.text.count("SAMADCON_START_DN") == 1
+
+
+@pytest.fixture(autouse=True)
+def _forget_what_was_logged():
+    getattr(start, "_logged", set()).clear()
