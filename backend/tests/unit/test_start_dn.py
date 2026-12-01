@@ -32,12 +32,12 @@ def test_nothing_configured_opens_at_the_root():
 
 
 def test_a_relative_dn_is_placed_below_the_domain():
-    conn = FakeConn({f"OU=Users,OU=Havora,{BASE}"})
-    assert start.resolve(conn, "OU=Users,OU=Havora") == f"OU=Users,OU=Havora,{BASE}"
+    conn = FakeConn({f"OU=Staff,OU=Example,{BASE}"})
+    assert start.resolve(conn, "OU=Staff,OU=Example") == f"OU=Staff,OU=Example,{BASE}"
 
 
 def test_a_full_dn_of_this_domain_is_taken_as_written():
-    dn = "OU=Users,OU=Havora,dc=Example, DC=lan"
+    dn = "OU=Staff,OU=Example,dc=Example, DC=lan"
     conn = FakeConn({dn})
     assert start.resolve(conn, dn) == dn
 
@@ -46,7 +46,7 @@ def test_a_full_dn_of_this_domain_is_taken_as_written():
     ("configured", "existing"),
     [
         # Not created yet, or renamed since.
-        ("OU=Users,OU=Havora", set()),
+        ("OU=Staff,OU=Example", set()),
         # Written for another domain than the one signed in to.
         ("OU=Users,DC=other,DC=lan", {"OU=Users,DC=other,DC=lan"}),
     ],

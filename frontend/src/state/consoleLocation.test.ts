@@ -52,7 +52,7 @@ describe('a position comes back', () => {
   })
 
   it('opens at the configured start when nothing is stored', () => {
-    const start = `OU=Users,OU=Havora,${BASE}`
+    const start = `OU=Staff,OU=Example,${BASE}`
     expect(readConsoleLocation(BASE, start)).toMatchObject({ snapin: 'directory', dn: start })
   })
 

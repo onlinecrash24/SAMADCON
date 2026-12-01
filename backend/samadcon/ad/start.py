@@ -1,6 +1,6 @@
 """Where the console opens: SAMADCON_START_DN, resolved against the domain.
 
-The setting may name a container relative to the domain ("OU=Users,OU=Havora")
+The setting may name a container relative to the domain ("OU=Staff,OU=Example")
 or in full. A full DN of some other domain, or a container that does not
 exist (not created yet, renamed, or a sign-in to a different domain than the
 one the setting was written for), falls back to the domain root: the console

@@ -215,7 +215,7 @@ class Settings(BaseSettings):
     # Where the console opens after sign-in, instead of the domain root. A
     # convenience for a domain whose people live in one OU: it changes where
     # the list starts, not what may be seen. Relative to the domain
-    # ("OU=Users,OU=Havora") or a full DN; ad/start.py resolves it.
+    # ("OU=Staff,OU=Example") or a full DN; ad/start.py resolves it.
     start_dn: str = Field(default="", description="Container the console opens at")
 
     # --- Samba ------------------------------------------------------------
@@ -382,7 +382,7 @@ class Settings(BaseSettings):
         text = value.strip()
         if text and not _is_dn(text):
             raise ValueError(
-                f"SAMADCON_START_DN: {text!r} is not a DN such as OU=Users,OU=Havora "
+                f"SAMADCON_START_DN: {text!r} is not a DN such as OU=Staff,OU=Example "
                 "or OU=Users,DC=example,DC=lan."
             )
         return text
