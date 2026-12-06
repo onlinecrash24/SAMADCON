@@ -12,7 +12,7 @@ export const LICENCE = 'AGPL-3.0-or-later'
 export const SOURCE_URL = 'https://github.com/onlinecrash24/SAMADCON'
 
 /** Where to support the project. The same link the README and GitHub's Sponsor button carry. */
-export const COFFEE_URL = 'https://buymeacoffee.com/onlinecrash24'
+export const COFFEE_URL = 'https://ko-fi.com/onlinecrash24'
 
 /**
  * What this build is, and where it came from.
@@ -44,9 +44,9 @@ export function SourceNote({ version }: { version?: string | null }) {
 }
 
 /**
- * "Buy me a coffee", as a small pill in that service's own colours, so it
- * reads as what it is. The words are its name and stay English in both
- * languages; the tooltip is translated.
+ * "Buy me a coffee", as a small yellow pill, so it reads as what it is and
+ * not as one of the console's own buttons. It leads to Ko-fi. The words stay
+ * English in both languages; the tooltip is translated and names the service.
  *
  * The cup is drawn inline rather than loaded: the console's CSP allows
  * images from itself only, and a support link is no reason to widen it.

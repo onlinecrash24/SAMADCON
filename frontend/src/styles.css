@@ -348,8 +348,8 @@ button:focus-visible {
 .source-note a:hover { color: var(--accent); text-decoration: underline; }
 .topbar .source-note { font-size: 0.85em; }
 .login__coffee { display: flex; justify-content: center; margin-top: 14px; }
-/* Buy Me a Coffee's own yellow and black, the same in both themes: it is
-   their mark, and it should read as theirs rather than as one of ours. */
+/* Yellow and black, the same in both themes: a support link, and it should
+   read as one rather than as one of the console's own buttons. */
 .coffee {
   display: inline-flex;
   align-items: center;
