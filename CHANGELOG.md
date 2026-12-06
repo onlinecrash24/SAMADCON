@@ -14,6 +14,29 @@ release.
 
 ---
 
+## 0.6.36 — 2026-12-06
+
+The security policy records the outside review.
+
+No change in what SAMADCON does.
+
+SECURITY.md has a new section, "Security audits":
+- November 2026: Ronald Wiesinger - IT-Services (rowie.at) reviewed 0.6.28,
+  covering the backend, the policy layer, the front end and the container.
+- The findings were fixed the same day in 0.6.29: a GPO's SYSVOL path taken
+  from the directory unchecked, the console page sent without its security
+  headers, a realm from the sign-in form reaching krb5.conf, and smaller
+  ones around sign-in.
+- Deferred, and listed under "Known and accepted": pinning the supply chain
+  by digest.
+
+The image is built anew and takes Debian's current packages with it.
+pip-audit and npm audit find no known vulnerabilities.
+
+Images: ghcr.io/onlinecrash24/samadcon:0.6.36, :0.6 and :latest.
+
+---
+
 ## 0.6.35 — 2026-12-06
 
 Maintenance: nginx and OpenSSL from Debian, and the support link.
