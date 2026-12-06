@@ -14,6 +14,39 @@ release.
 
 ---
 
+## 0.6.35 — 2026-12-06
+
+Maintenance: nginx and OpenSSL from Debian, and the support link.
+
+No change in what SAMADCON does. The image is built anew and takes Debian's
+security updates with it. Neither concerns SAMADCON as it is configured;
+update at your convenience.
+
+nginx 1.26.3-3+deb13u12 (DSA-6677-1, 2 December 2026):
+- CVE-2026-132779: with TLS 1.3 early data switched on (ssl_early_data on),
+  a crafted connection drives a worker into an endless loop.
+- SAMADCON does not set ssl_early_data, and nginx leaves it off by default.
+  Not affected.
+
+OpenSSL 3.5.10-1~deb13u1 (DSA-6682-1, 4 December 2026):
+- Thirteen issues, all rated low by the OpenSSL project: five in QUIC,
+  three in AES-SIV and AES-GCM-SIV, two in CMS/PKCS#7 with CRL checking,
+  one in DANE clients, one in TLS 1.3 with a Suite B flag, one in a PEM
+  reading function called a particular way.
+- SAMADCON configures no HTTP/3, and neither its nginx configuration nor
+  its own code uses any of these. Not checked one by one: the ways Samba's
+  and Python's libraries call OpenSSL.
+
+The support link now leads to Ko-fi (ko-fi.com/onlinecrash24): the button
+in the console, the README badge and GitHub's Sponsor button. The button
+keeps its words and its look.
+
+pip-audit and npm audit find no known vulnerabilities.
+
+Images: ghcr.io/onlinecrash24/samadcon:0.6.35, :0.6 and :latest.
+
+---
+
 ## 0.6.34 — 2026-12-01
 
 Open the console at a container of your choosing.
