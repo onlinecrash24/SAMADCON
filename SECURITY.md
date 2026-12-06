@@ -85,6 +85,18 @@ Read this before deciding whether something is a vulnerability.
 - Denial of service by asking the console to do expensive work you are already
   authorised to ask for.
 
+## Security audits
+
+- **November 2026** -- independent review of v0.6.28 by Ronald Wiesinger -
+  IT-Services ([rowie.at](https://rowie.at/en/security-audits/)), covering
+  the backend, the policy layer, the front end and the container. The
+  findings -- a GPO's SYSVOL path taken from the directory unchecked, the
+  console page sent without its security headers, a realm from the sign-in
+  form reaching `krb5.conf`, and smaller ones around sign-in -- were fixed
+  the same day in
+  [v0.6.29](https://github.com/onlinecrash24/SAMADCON/releases/tag/v0.6.29).
+  Deferred: pinning the supply chain by digest, listed below.
+
 ## Known and accepted
 
 - **The supply chain is pinned by version, not by digest.** GitHub Actions
