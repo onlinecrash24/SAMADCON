@@ -176,7 +176,18 @@ def update_computer(
     attributes: dict[str, Any] | None = None,
     flags: dict[str, bool] | None = None,
 ) -> dict[str, Any]:
+    from samadcon.ad.directory import require_kind
     from samadcon.ad.users import _set_uac
+
+    # The user route asks before it disables an administrator; this one must
+    # not be the way around that (Rowie, A-21).
+    require_kind(
+        conn,
+        dn,
+        "computer",
+        code="not_a_computer",
+        message="This object is not a computer account.",
+    )
 
     applied: dict[str, Any] = {}
 
