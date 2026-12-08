@@ -259,6 +259,7 @@ export const de = {
   'attributes.willDelete': 'Das Attribut wird beim Speichern entfernt.',
   'attributes.showEmpty': 'Leere Attribute anzeigen',
   'attributes.notSet': '‹nicht gesetzt›',
+  'attributes.withheld': '‹vorhanden, wird hier nicht angezeigt›',
   'attributes.singleValueHint':
     'Dieses Attribut nimmt nur einen Wert auf. Ein leeres Feld löscht das Attribut.',
   'attributes.tooManyValues': 'Nur ein Wert erlaubt – bitte nur eine Zeile eingeben.',
@@ -270,6 +271,8 @@ export const de = {
   'attributes.note.not_permitted': 'Ihr Konto darf dieses Attribut nicht schreiben.',
   'attributes.note.protected': 'Wird von SAMADCON geschützt und an anderer Stelle bearbeitet.',
   'attributes.note.unknown': 'Das Schema dazu ließ sich nicht lesen.',
+  'attributes.note.withheld':
+    'Ein gespeichertes Geheimnis. Das Anzeigen ist eine eigene Aktion am Objekt und steht im Audit-Log.',
 
   'detail.tab.security': 'Sicherheit',
   'detail.tab.memberOf': 'Mitglied von',
@@ -898,13 +901,13 @@ export const de = {
   'error.bitlocker_key_not_found': 'Dieser Computer hat keinen Schlüssel mit dieser ID.',
   'error.file_in_use': 'Die Datei wird gerade verwendet.',
   'error.not_a_computer': 'Dieses Objekt ist kein Computerkonto.',
-  'error.server_unreachable': 'Der Server ist nicht erreichbar.',
-  'error.probe_failed': 'Der Server hat keine anonyme Verzeichnisabfrage beantwortet.',
-  'error.realm_undetermined': 'Der Server hat seinen Kerberos-Realm nicht preisgegeben.',
   'error.domain_controller_account':
     'Das Konto eines Domänencontrollers wird hier nicht zurückgesetzt.',
   'error.domain_controller_account.hint':
     'Zurücksetzen setzt das Kennwort auf den Kontonamen; das ist für ein Mitglied gedacht, das neu beitritt. Einen Domänencontroller stufen Sie mit seinen eigenen Werkzeugen herab oder nehmen ihn neu auf.',
+  'error.server_unreachable': 'Der Server ist nicht erreichbar.',
+  'error.probe_failed': 'Der Server hat keine anonyme Verzeichnisabfrage beantwortet.',
+  'error.realm_undetermined': 'Der Server hat seinen Kerberos-Realm nicht preisgegeben.',
   'error.missing_server': 'Es wurde keine Serveradresse angegeben.',
   'error.invalid_server_address': 'Die Serveradresse ist ungültig.',
   'error.missing_realm': 'Es wurde keine Domäne angegeben.',
@@ -2389,6 +2392,7 @@ export const en: Record<MessageKey, string> = {
   'attributes.willDelete': 'Saving will remove this attribute.',
   'attributes.showEmpty': 'Show empty attributes',
   'attributes.notSet': '‹not set›',
+  'attributes.withheld': '‹present, not shown here›',
   'attributes.singleValueHint': 'This attribute takes one value. An empty field deletes it.',
   'attributes.tooManyValues': 'Only one value allowed – enter a single line.',
   'attributes.note.constructed': 'Computed by the directory, not stored.',
@@ -2399,6 +2403,8 @@ export const en: Record<MessageKey, string> = {
   'attributes.note.not_permitted': 'Your account may not write this attribute.',
   'attributes.note.protected': 'Protected by SAMADCON and edited elsewhere.',
   'attributes.note.unknown': 'Its schema entry could not be read.',
+  'attributes.note.withheld':
+    'A stored secret. Showing it is an action of its own on the object, and the audit log records it.',
 
   'detail.tab.security': 'Security',
   'detail.tab.memberOf': 'Member of',
@@ -3017,15 +3023,15 @@ export const en: Record<MessageKey, string> = {
   'error.bitlocker_key_not_found': 'This computer has no key with this ID.',
   'error.file_in_use': 'The file is currently in use.',
   'error.not_a_computer': 'This object is not a computer account.',
+  'error.domain_controller_account': 'A domain controller’s account is not reset here.',
+  'error.domain_controller_account.hint':
+    'Resetting sets the password to the account name, which is meant for a member that rejoins. Demote or rejoin a domain controller with its own tools.',
   'error.server_unreachable': 'The server cannot be reached.',
   'error.probe_failed': 'The server did not answer an anonymous directory query.',
   'error.realm_undetermined': 'The server did not reveal its Kerberos realm.',
   'error.missing_server': 'No server address was given.',
   'error.invalid_server_address': 'The server address is invalid.',
   'error.missing_realm': 'No domain was given.',
-  'error.domain_controller_account': 'A domain controller’s account is not reset here.',
-  'error.domain_controller_account.hint':
-    'Resetting sets the password to the account name, which is meant for a member that rejoins. Demote or rejoin a domain controller with its own tools.',
   'error.no_target': 'No domain was given and none is configured.',
   'error.custom_servers_disabled': 'This installation only allows the configured servers.',
   'error.unknown_server_profile': 'The selected server is not configured.',

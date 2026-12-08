@@ -316,6 +316,8 @@ export interface AttributeEntry {
   empty?: boolean
   /** Why an empty attribute cannot be filled in here. */
   note?: AttributeNote | null
+  /** A stored secret: how many values there are. They are not sent. */
+  withheld?: number
 }
 
 export type AttributeNote =
@@ -325,6 +327,7 @@ export type AttributeNote =
   | 'binary'
   | 'not_permitted'
   | 'protected'
+  | 'withheld'
   | 'unknown'
 
 export interface AttributeListing {

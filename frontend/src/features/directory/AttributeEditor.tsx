@@ -105,7 +105,9 @@ export function AttributeEditor({ dn }: AttributeEditorProps) {
                     ))
                   ))}
                 {!sheet.draft.raw[name] && entry.values.length === 0 && (
-                  <span className="muted">{t('attributes.notSet')}</span>
+                  <span className="muted">
+                    {t(entry.withheld ? 'attributes.withheld' : 'attributes.notSet')}
+                  </span>
                 )}
                 {!sheet.draft.raw[name] && entry.values.map((value, index) => (
                   <div key={index} className="attrs__item">

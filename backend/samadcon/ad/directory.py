@@ -17,6 +17,7 @@ from samadcon.ad.connection import (
     SCOPE_SUBTREE,
     DirectoryConnection,
 )
+from samadcon.core.audit import SENSITIVE_ATTRIBUTES
 from samadcon.core.errors import Conflict, InvalidRequest, NotFound
 
 logger = logging.getLogger(__name__)
@@ -566,6 +567,14 @@ def _why_not_writable(facts: dict[str, Any] | None, permitted: bool) -> str | No
     return None
 
 
+# Credentials the attribute editor names and does not show. Showing a LAPS
+# password or a BitLocker key is an action of its own that the audit log
+# records; a table that lists the same value by GET went around that (Rowie,
+# A-19). The list is the audit log's own, so the two cannot drift — minus the
+# key credentials, which are public keys and are asked for by name below.
+WITHHELD_ATTRIBUTES = SENSITIVE_ATTRIBUTES - {"msds-keycredentiallink"}
+
+
 def get_attributes(
     conn: DirectoryConnection, dn: str, include_empty: bool = False
 ) -> dict[str, Any]:
@@ -604,6 +613,16 @@ def get_attributes(
         # an ldb.Dn, not a list of values, and iterating it raises. The DN is
         # returned separately below.
         if name.lower() in ("dn", _ALLOWED.lower(), _ALLOWED_EFFECTIVE.lower()):
+            continue
+
+        if name.lower() in WITHHELD_ATTRIBUTES:
+            # Said to be there, with how many values, and nothing more.
+            attributes[name] = {
+                "values": [],
+                "editable": False,
+                "withheld": len(entry[name]),
+                "note": "withheld",
+            }
             continue
 
         raw_values = []
