@@ -22,13 +22,13 @@ on:
     branches: [DEV]
     tags: ["v*"]
   pull_request:
+    branches: [DEV, main]
+  workflow_dispatch:
 
 # Read-only unless a job says otherwise: the jobs that publish and release ask
 # for what they need themselves, and the others got the repository's default.
 permissions:
   contents: read
-    branches: [DEV, main]
-  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
