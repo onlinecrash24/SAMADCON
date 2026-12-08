@@ -81,7 +81,9 @@ def verified_worker(session: Session = Depends(verified_session)) -> SessionWork
 def _constant_time_equals(left: str, right: str) -> bool:
     import hmac
 
-    return hmac.compare_digest(left, right)
+    # As bytes: compare_digest raises on a str with anything but ASCII, and
+    # a token from a header can hold anything — that was a 500, not a 403.
+    return hmac.compare_digest(left.encode("utf-8"), right.encode("utf-8"))
 
 
 CurrentSession = Annotated[Session, Depends(current_session)]
