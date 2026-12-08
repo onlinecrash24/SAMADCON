@@ -29,6 +29,18 @@ def list_servers() -> dict[str, Any]:
     return targets.describe_profiles(get_settings())
 
 
+def _own_host(hosts: Any, given: str) -> str:
+    """The profile's spelling of *given*, or a refusal if it is not one of them."""
+    wanted = given.strip().rstrip(".").casefold()
+    for host in hosts or ():
+        if host.strip().rstrip(".").casefold() == wanted:
+            return str(host)
+    raise InvalidRequest(
+        "This installation only allows the configured servers.",
+        code="custom_servers_disabled",
+    )
+
+
 @router.post("/probe")
 async def probe_server(payload: ProbeRequest, request: Request) -> dict[str, Any]:
     """Identify the domain behind an address.
@@ -59,6 +71,12 @@ async def probe_server(payload: ProbeRequest, request: Request) -> dict[str, Any
         profile = targets.find_profile(settings, payload.profile_id)
         ca_file = profile.ca_file
         insecure = insecure or profile.insecure
+        if host and not settings.allow_custom_servers:
+            # A profile is not a pass for any host: with free servers off,
+            # the only hosts it answers for are its own. Profile ids are
+            # listed before sign-in, so this used to let anyone have the
+            # container knock on a host of their choosing (Rowie, A-14).
+            host = _own_host(profile.hosts, host)
         if not host:
             if not profile.hosts:
                 raise InvalidRequest(
