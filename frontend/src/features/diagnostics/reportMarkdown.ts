@@ -52,6 +52,10 @@ export function cell(value: unknown): string {
     .replace(/\r?\n|\r/g, ' ')
     .replace(/\\/g, '\\\\')
     .replace(/([|`*_<[#])/g, '\\$1')
+    // GFM links a scheme and a bare "www." by itself; a backslash before the
+    // colon or the dot stops that and prints as nothing (Rowie, A-3).
+    .replace(/([A-Za-z][A-Za-z0-9+.-]*):(?=\/\/)/g, '$1\\:')
+    .replace(/\b(www)\./gi, '$1\\.')
     .trim()
 }
 
@@ -78,7 +82,12 @@ function facts(pairs: [string, string][]): string[] {
 export function domainReportMarkdown(data: DomainReport, words: Words): string {
   const { t } = words
   const yesNo = (value: boolean) => t(value ? 'common.yes' : 'common.no')
-  const unread = (names: string[]) => [t('findings.unreadable', { sections: names.join(', ') }), '']
+  // Through cell(): the names of unreadable policies come from the directory
+  // (Rowie, A-3).
+  const unread = (names: string[]) => [
+    t('findings.unreadable', { sections: names.map(cell).join(', ') }),
+    '',
+  ]
 
   const version = (data as { samadcon_version?: string }).samadcon_version
   const netbios = data.domain.netbios_name ? ` (${cell(data.domain.netbios_name)})` : ''

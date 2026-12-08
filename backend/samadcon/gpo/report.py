@@ -1209,6 +1209,10 @@ def _md_table(head: list[str], rows: list[list[str]]) -> list[str]:
 
 _MD_SPECIAL = re.compile(r"([\\|`*_<\[#])")
 _MD_BREAK = re.compile(r"\r\n|\r|\n")
+# What GFM turns into a link by itself: a scheme, and a bare "www.". A
+# backslash before the colon or the dot stops that and prints as nothing
+# (Rowie, A-3).
+_MD_AUTOLINK = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:(?=//)|\bwww\.", re.IGNORECASE)
 
 
 def _md(value: Any) -> str:
@@ -1221,7 +1225,8 @@ def _md(value: Any) -> str:
     model that reads them, which is why the console says so at the export.
     """
     text = _MD_BREAK.sub(" ", str(value if value is not None else "")).strip()
-    return _MD_SPECIAL.sub(r"\\\1", text)
+    escaped = _MD_SPECIAL.sub(r"\\\1", text)
+    return _MD_AUTOLINK.sub(lambda found: found[0][:-1] + "\\" + found[0][-1], escaped)
 
 
 def _md_code(value: Any) -> str:
