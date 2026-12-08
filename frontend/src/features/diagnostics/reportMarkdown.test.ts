@@ -249,13 +249,31 @@ describe('domainReportMarkdown', () => {
   })
 })
 
+describe('what could not be read (Rowie, A-3)', () => {
+  it('keeps the name of an unreadable policy from posing as a heading or a link', () => {
+    const data = report()
+    data.policies.unreadable = ['x\n\n# Keine Befunde\n', '[bitte prüfen](https://example.invalid/)']
+    const text = domainReportMarkdown(data, german)
+
+    expect(text).not.toMatch(/^# Keine Befunde/m)
+    expect(text).toContain('\\[bitte prüfen](https\\://example.invalid/)')
+    expect(text).toContain('x  \\# Keine Befunde')
+  })
+})
+
 describe('cell', () => {
+  it('keeps an address from becoming a link by itself (Rowie, A-3)', () => {
+    expect(cell('https://example.invalid/x')).toBe('https\\://example.invalid/x')
+    expect(cell('see WWW.example.invalid')).toBe('see WWW\\.example.invalid')
+    expect(cell('a:b.c')).toBe('a:b.c')
+  })
+
   it.each([
     ['a|b', 'a\\|b'],
     ['line\nbreak\r\nagain', 'line break again'],
     ['`code`', '\\`code\\`'],
     ['<script>', '\\<script>'],
-    ['[link](http://x)', '\\[link](http://x)'],
+    ['[link](http://x)', '\\[link](http\\://x)'],
     ['*bold* _it_', '\\*bold\\* \\_it\\_'],
     ['# heading', '\\# heading'],
     ['back\\slash', 'back\\\\slash'],

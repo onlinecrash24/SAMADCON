@@ -220,3 +220,12 @@ def test_the_domain_document_says_what_wrote_it(monkeypatch) -> None:
 
     assert built_document["samadcon_version"] == __version__
     assert built_document["format"] == 1
+
+
+def test_an_address_in_a_value_does_not_become_a_link() -> None:
+    """GFM links a bare ``https://…`` and ``www.…`` by itself (Rowie, A-3)."""
+    assert report._md("https://example.invalid/x") == "https\\://example.invalid/x"
+    assert report._md("see WWW.example.invalid") == "see WWW\\.example.invalid"
+    assert report._md("HTTP://x.invalid") == "HTTP\\://x.invalid"
+    # Nothing else about the value changes.
+    assert report._md("a:b.c") == "a:b.c"
