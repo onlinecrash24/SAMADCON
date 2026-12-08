@@ -142,7 +142,20 @@ def get_gpo(conn: DirectoryConnection, dn: str) -> dict[str, Any]:
     entry = conn.get(dn, attrs=GPO_ATTRS)
     if entry is None:
         raise NotFound("The group policy does not exist.", code="gpo_not_found", context={"dn": dn})
-    return _summary(entry)
+    summary = _summary(entry)
+    # A policy is an object in CN=Policies,CN=System, named by its GUID. An
+    # object anywhere else that carries a real policy's GUID as its CN, and
+    # that policy's path, would pass the check on the folder — and the folder
+    # is where everything here reads and writes (Rowie, A-8).
+    from samadcon.ad.write_guard import dn_key
+
+    if dn_key(summary["dn"]) != dn_key(gpo_dn(conn, summary["name"])):
+        raise InvalidRequest(
+            "This object is not a group policy of this domain.",
+            code="not_a_gpo",
+            context={"dn": dn},
+        )
+    return summary
 
 
 def find_gpo(conn: DirectoryConnection, name: str) -> dict[str, Any]:

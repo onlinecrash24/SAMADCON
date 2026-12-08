@@ -156,8 +156,8 @@ def policy_folder(share: Any, gpo: dict[str, Any]) -> str:
     So the folder is the one the realm and the GPO's own GUID name, and the
     stored path has to name it too, regardless of case. The host part is not
     compared: SAMADCON always uses the session's DC, and GPMC writes the
-    domain's name there where a DC's own name is as valid. Returns the stored
-    path, which equals the derived one up to case.
+    domain's name there where a DC's own name is as valid. Returns the derived
+    path.
     """
     unc = gpo.get("path")
     _, share_name, path = parse_unc(unc or "")
@@ -177,7 +177,10 @@ def policy_folder(share: Any, gpo: dict[str, Any]) -> str:
             ),
             context={"path": unc, "expected": gpo_unc(realm, name)},
         )
-    return path
+    # The derived folder, not the stored one: equal up to case as casefold()
+    # sees it is not the same string (the long s, U+017F, for "s"), and the derived one is
+    # the only one nobody else wrote (Rowie, A-8).
+    return gpo_path(realm, name)
 
 
 def join(*parts: str) -> str:
