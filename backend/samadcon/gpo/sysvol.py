@@ -339,7 +339,9 @@ class SysvolConnection:
         """
         raw = self.read(path)
         if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
-            return raw.decode("utf-16")
+            # With replacement like the fallback below: a file cut off in the
+            # middle of a character is damaged, not unreadable (Rowie, A-4).
+            return raw.decode("utf-16", "replace")
         if raw.startswith(b"\xef\xbb\xbf"):
             return raw.decode("utf-8-sig")
         return raw.decode("utf-8", "replace")

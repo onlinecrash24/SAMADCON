@@ -596,11 +596,14 @@ def _read_scripts(
 
         key, _, value = stripped.partition("=")
         key = key.strip()
-        digits = "".join(char for char in key if char.isdigit())
+        # ASCII digits only: "²".isdigit() is true and int("²") raises, and
+        # one such key in a prepared scripts.ini ended the whole report
+        # (Rowie, A-4). Leading ones, as the index is written.
+        digits = key[: len(key) - len(key.lstrip("0123456789"))]
         if not digits:
             continue
         field = key[len(digits) :].lower()
-        entry = sections[current].setdefault(int(digits), {})
+        entry = sections[current].setdefault(int(digits[:9]), {})
         entry[field] = value.strip()
 
     return {
@@ -956,7 +959,7 @@ def _half_html(name: str, half: dict[str, Any], text: dict[str, str]) -> list[st
         for item in half["audit"]:
             parts.append(
                 f"<tr><td>{_esc(item[text['lang']])}</td>"
-                f"<td>{_esc(text['audit_' + str(item['value'])])}</td></tr>"
+                f"<td>{_esc(_audit_value(text, item['value']))}</td></tr>"
             )
         parts.append("</table>")
 
@@ -1132,7 +1135,7 @@ def _half_markdown(name: str, half: dict[str, Any], text: dict[str, str]) -> lis
         lines += _md_table(
             [text["col_item"], text["col_value"]],
             [
-                [_md(item[text["lang"]]), _md(text["audit_" + str(item["value"])])]
+                [_md(item[text["lang"]]), _md(_audit_value(text, item["value"]))]
                 for item in half["audit"]
             ],
         )
@@ -1213,6 +1216,15 @@ _MD_BREAK = re.compile(r"\r\n|\r|\n")
 # backslash before the colon or the dot stops that and prints as nothing
 # (Rowie, A-3).
 _MD_AUTOLINK = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:(?=//)|\bwww\.", re.IGNORECASE)
+
+
+def _audit_value(text: dict[str, str], value: Any) -> str:
+    """The words for an audit setting, or the number when there are none.
+
+    audit.csv is read as it lies in SYSVOL, and any integer in it got this
+    far: a 7 had no words and ended the report (Rowie, A-4).
+    """
+    return text.get(f"audit_{value}", str(value))
 
 
 def _md(value: Any) -> str:

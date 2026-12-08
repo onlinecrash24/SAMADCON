@@ -33,7 +33,10 @@ LINK_ENFORCED = 0x00000002
 # gPOptions on the container.
 BLOCK_INHERITANCE = 0x00000001
 
-_LINK_RE = re.compile(r"\[LDAP://(?P<dn>[^;\]]+);(?P<options>\d+)\]")
+# Ten digits hold every 32-bit value. Unbounded, a few thousand of them made
+# int() raise, and one such link took the management tree from everyone
+# (Rowie, A-4); a longer run simply is not a link.
+_LINK_RE = re.compile(r"\[LDAP://(?P<dn>[^;\]]+);(?P<options>[0-9]{1,10})\]")
 
 
 def outside_policies(dn: str) -> bool:
