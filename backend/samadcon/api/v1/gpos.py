@@ -429,7 +429,14 @@ async def settings_report_html(
     name = data["gpo"]["display_name"] or data["gpo"]["guid"]
     return HTMLResponse(
         content=report.to_html(data, language),
-        headers={"Content-Disposition": f'inline; filename="{_ascii_filename(name)}.html"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{_ascii_filename(name)}.html"',
+            # The page is built from what lies in SYSVOL and is served from the
+            # console's own origin. Everything in it is escaped; this is the
+            # second line: no script, no form and no origin for it, whatever
+            # the proxy in front adds or leaves out (Rowie, A-10).
+            "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+        },
     )
 
 

@@ -24,6 +24,7 @@ from samadcon.core.errors import InvalidRequest
 # What a realm or a DNS domain may look like: a domain name. Checked because
 # both are written into the process-wide krb5.conf, and a newline or a brace
 # there adds lines of the caller's choosing (reported by Rowie against 0.6.28).
+# Used with fullmatch: `$` alone also matches before a final line break.
 _DOMAIN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$")
 # A host: a name like the above, or an IPv6 address without its brackets
 # (discovery.normalise_host strips them). IPv4 is a name as far as this goes.
@@ -31,11 +32,11 @@ _HOST_RE = re.compile(r"^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,252}|[0-9A-Fa-f:.]*:[0-9
 
 
 def is_domain_name(text: str) -> bool:
-    return bool(_DOMAIN_RE.match(text))
+    return bool(_DOMAIN_RE.fullmatch(text))
 
 
 def is_host(text: str) -> bool:
-    return bool(_HOST_RE.match(text)) and len(text) <= 253
+    return bool(_HOST_RE.fullmatch(text)) and len(text) <= 253
 
 
 def _check_realm(value: str, *, label: str = "realm") -> None:
