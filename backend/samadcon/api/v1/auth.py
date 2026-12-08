@@ -164,57 +164,63 @@ async def _sign_in(
             idp_user=idp,
         )
 
-    # Resolving the target probes the network, so it runs on the worker thread.
+    # From here until the session exists, the worker belongs to nobody: an
+    # error that leaves this block has to take it along. A name the parser
+    # refused used to leave it behind — 64 such requests, without signing
+    # in and without one counted failure, and nobody could sign in until
+    # the container was restarted (Rowie, A-11).
     try:
-        target = await worker.run(
-            targets.resolve_target,
-            settings,
-            server=payload.server,
-            realm=payload.realm,
-            profile_id=payload.profile_id,
-            insecure=payload.insecure,
-            label="server.resolve",
-            timeout=30,
-        )
-    except SamadconError as exc:
-        _fail(exc, None)
-        raise
+        # Resolving the target probes the network, so it runs on the worker thread.
+        try:
+            target = await worker.run(
+                targets.resolve_target,
+                settings,
+                server=payload.server,
+                realm=payload.realm,
+                profile_id=payload.profile_id,
+                insecure=payload.insecure,
+                label="server.resolve",
+                timeout=30,
+            )
+        except SamadconError as exc:
+            _fail(exc, None)
+            raise
 
-    principal = kerberos.parse_principal(payload.username, target.realm)
-    try:
+        principal = kerberos.parse_principal(payload.username, target.realm)
         throttle.check(principal.username, address)
-    except SamadconError as exc:
-        registry.drop(session_id)
-        raise exc
 
-    try:
-        # Ticket acquisition blocks on the network, so it belongs on the
-        # session's worker thread like every other Samba call.
-        await worker.run(
-            kerberos.acquire_ticket,
-            principal,
-            payload.password,
-            ccache,
-            settings,
-            target,
-            label="kerberos.kinit",
-            timeout=45,
+        try:
+            # Ticket acquisition blocks on the network, so it belongs on the
+            # session's worker thread like every other Samba call.
+            await worker.run(
+                kerberos.acquire_ticket,
+                principal,
+                payload.password,
+                ccache,
+                settings,
+                target,
+                label="kerberos.kinit",
+                timeout=45,
+            )
+        except SamadconError as exc:
+            _fail(exc, principal.username, target)
+            raise _public(exc) from None
+
+        expires_at = kerberos.ticket_expiry(ccache) or kerberos.default_expiry()
+        session = store.create(
+            session_id=session_id,
+            principal=principal,
+            target=target,
+            ccache=ccache,
+            ticket_expires_at=expires_at,
+            client_ip=address,
+            user_agent=request.headers.get("user-agent"),
+            idp_user=idp,
         )
-    except SamadconError as exc:
-        _fail(exc, principal.username, target)
-        raise _public(exc) from None
-
-    expires_at = kerberos.ticket_expiry(ccache) or kerberos.default_expiry()
-    session = store.create(
-        session_id=session_id,
-        principal=principal,
-        target=target,
-        ccache=ccache,
-        ticket_expires_at=expires_at,
-        client_ip=address,
-        user_agent=request.headers.get("user-agent"),
-        idp_user=idp,
-    )
+    except BaseException:
+        registry.drop(session_id)
+        kerberos.destroy_ticket(ccache)
+        raise
 
     # Connect straight away: a ticket the DC will not accept should surface
     # here, not on the user's first click.
