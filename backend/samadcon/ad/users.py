@@ -1027,7 +1027,7 @@ def set_cannot_change_password(conn: DirectoryConnection, dn: str, value: bool) 
         if values.as_int(entry, "pwdLastSet") == 0:
             raise _must_and_cannot()
 
-    prefix, aces, suffix = sacl._split_dacl(sacl.read_sddl(conn, dn))
+    prefix, aces, suffix = sacl.editable_dacl(sacl.read_sddl(conn, dn))
     updated = with_cannot_change(aces, value, sacl._domain_sid_text(conn))
     if updated != aces:
         sacl.write_sddl(conn, dn, prefix + "".join(updated) + suffix)

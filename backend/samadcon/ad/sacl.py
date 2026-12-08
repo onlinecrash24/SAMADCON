@@ -271,6 +271,30 @@ def _split_dacl(sddl: str) -> tuple[str, list[str], str]:
     return prefix, _ACE_RE.findall(body), suffix
 
 
+def editable_dacl(sddl: str) -> tuple[str, list[str], str]:
+    """:func:`_split_dacl` for a write: refused unless the pieces are the whole.
+
+    The pattern above knows no nested parentheses. A conditional entry —
+    ``(XA;;RP;;;WD;((a==1) && (b==2)))`` — falls into several pieces: every
+    position after it is off by some, and the text put back together has lost
+    its closing parentheses. Reading can live with that; a write would remove
+    the wrong entry or hand the DC a broken descriptor (Rowie, A-22). So an
+    ACL that does not come apart cleanly is not rewritten here.
+    """
+    prefix, aces, suffix = _split_dacl(sddl)
+    if prefix + "".join(aces) + suffix != sddl:
+        raise InvalidRequest(
+            "These permissions hold an entry that cannot be edited here.",
+            code="acl_not_editable",
+            hint=(
+                "A conditional entry is in the list. Change the permissions of "
+                "this object with a tool that edits them in binary form, such as "
+                "ADUC or samba-tool dsacl."
+            ),
+        )
+    return prefix, aces, suffix
+
+
 def build_ace(
     *,
     trustee_sid: str,
@@ -317,7 +341,7 @@ def add_ace(
     current = read_sddl(conn, dn)
     _ensure_unchanged(current, expected_sddl)
 
-    prefix, aces, suffix = _split_dacl(current)
+    prefix, aces, suffix = editable_dacl(current)
     domain = _domain_sid_text(conn)
     if any(same_ace(ace, existing, domain) for existing in aces):
         raise Conflict(
@@ -350,7 +374,7 @@ def remove_ace(
     current = read_sddl(conn, dn)
     _ensure_unchanged(current, expected_sddl)
 
-    prefix, aces, suffix = _split_dacl(current)
+    prefix, aces, suffix = editable_dacl(current)
     if index < 0 or index >= len(aces):
         raise NotFound(
             "This permission no longer exists on the object.",
@@ -399,7 +423,7 @@ def change_acl(
 
     current = read_sddl(conn, dn)
     _ensure_unchanged(current, expected_sddl)
-    prefix, aces, suffix = _split_dacl(current)
+    prefix, aces, suffix = editable_dacl(current)
 
     for index in remove:
         if index < 0 or index >= len(aces):
