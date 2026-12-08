@@ -293,11 +293,74 @@ def test_successful_login_clears_the_counter():
     throttle.check("admin", "10.0.0.1")  # counter restarted, still allowed
 
 
-def test_account_counter_protects_across_addresses():
-    """Spreading attempts over many IPs must not defeat the AD lockout guard."""
+def test_throttle_tracks_the_account_across_addresses():
+    """The brake that protects the AD account itself.
+
+    Spread over many addresses, the per-address counters never fill. A count
+    of the account alone still stops the attempts before they reach the DC —
+    at four times the limit, so that it is not the way to lock someone out
+    of the console (see the next tests).
+    """
     throttle = LoginThrottle(max_attempts=3)
-    for index in range(3):
+    assert throttle.account_brake == 12
+    for index in range(11):
         throttle.record_failure("admin", f"10.0.0.{index}")
+    throttle.check("admin", "10.0.0.99")  # eleven: still allowed
+
+    throttle.record_failure("admin", "10.0.0.11")
+    with pytest.raises(AuthenticationError) as excinfo:
+        throttle.check("admin", "10.0.0.99")
+    assert excinfo.value.code == "login_throttled"
+
+
+def test_failures_from_one_address_do_not_lock_the_account_at_another():
+    """Reported by Rowie against 0.6.36 (A-12).
+
+    The docstring promised it and the code did the opposite: five wrong
+    passwords with an administrator's name, from anywhere, kept that
+    administrator out of the console from everywhere — every five minutes
+    again, for anyone who knew the name.
+    """
+    throttle = LoginThrottle(max_attempts=5)
+    for _ in range(5):
+        throttle.record_failure("admin@EXAMPLE.LAN", "203.0.113.7")
+
+    # The address that guessed is out, with this name and with any other.
+    with pytest.raises(AuthenticationError):
+        throttle.check("admin@EXAMPLE.LAN", "203.0.113.7")
+    with pytest.raises(AuthenticationError):
+        throttle.check("someone-else@EXAMPLE.LAN", "203.0.113.7")
+
+    # The administrator at their own desk is not.
+    throttle.check("admin@EXAMPLE.LAN", "10.0.0.5")
+
+
+def test_two_addresses_each_get_their_own_count_for_one_account():
+    throttle = LoginThrottle(max_attempts=3)
+    for _ in range(2):
+        throttle.record_failure("admin", "10.0.0.1")
+        throttle.record_failure("admin", "10.0.0.2")
+    # Four failures on the account, two on each pair: nobody is locked yet.
+    throttle.check("admin", "10.0.0.1")
+    throttle.check("admin", "10.0.0.2")
+
+
+def test_the_same_name_in_another_realm_is_another_account():
+    throttle = LoginThrottle(max_attempts=1)
+    for index in range(4):
+        throttle.record_failure("admin@REALM-A", f"10.0.0.{index}")
+    with pytest.raises(AuthenticationError):
+        throttle.check("admin@REALM-A", "10.0.0.99")
+    throttle.check("admin@REALM-B", "10.0.0.99")
+
+
+def test_a_success_clears_the_pair_and_leaves_the_account_brake():
+    """Otherwise one right password would reset what many addresses built up."""
+    throttle = LoginThrottle(max_attempts=3)
+    for index in range(11):
+        throttle.record_failure("admin", f"10.0.0.{index}")
+    throttle.record_success("admin", "10.0.0.50")
+    throttle.record_failure("admin", "10.0.0.60")
 
     with pytest.raises(AuthenticationError):
         throttle.check("admin", "10.0.0.99")
@@ -353,8 +416,8 @@ def test_the_failure_table_does_not_grow_without_bound(monkeypatch):
 
     throttle = LoginThrottle(max_attempts=3, lockout_minutes=5)
     for index in range(5000):
-        throttle.record_failure(f"ghost-{index}")  # no ip: one key each
-    assert len(throttle._failures) == 5000  # all fresh, nothing yet to drop
+        throttle.record_failure(f"ghost-{index}")  # no ip: the account and its pair
+    assert len(throttle._failures) == 10000  # all fresh, nothing yet to drop
 
     clock["t"] = clock["t"] + timedelta(minutes=10)
     throttle.record_failure("one-more")

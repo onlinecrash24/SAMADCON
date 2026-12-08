@@ -257,3 +257,29 @@ def test_an_unexpected_error_does_not_keep_its_worker_either(client, signs_in, m
         assert registry.active_sessions() == 0
     finally:
         registry.shutdown()
+
+
+# --- the realm belongs to the account (A-12) ------------------------------
+
+
+def test_the_throttle_is_asked_about_the_account_with_its_realm(client, signs_in, monkeypatch):
+    """`admin` in one domain and `admin` in another are two accounts."""
+    from samadcon.api.v1 import auth
+
+    asked: list[str] = []
+    failed: list[str] = []
+
+    class Throttle(LoginThrottle):
+        def check(self, username, client_ip=None):
+            asked.append(username)
+
+        def record_failure(self, username, client_ip=None):
+            failed.append(username)
+
+    monkeypatch.setattr(auth, "get_throttle", lambda: Throttle())
+    _kdc_says(monkeypatch, AuthenticationError("x", code="invalid_credentials"))
+
+    client.post("/api/v1/auth/login", json=BODY)
+
+    assert asked == ["max-adm@SAMADCON.TEST"]
+    assert failed == ["max-adm@SAMADCON.TEST"]
