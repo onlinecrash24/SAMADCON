@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
 class StrictModel(BaseModel):
@@ -71,9 +71,17 @@ class RenameRequest(StrictModel):
 
 
 class AttributeUpdateRequest(StrictModel):
-    """Raw attribute editor. Values are replaced; null deletes the attribute."""
+    """Raw attribute editor. Values are replaced; null deletes the attribute.
 
-    attributes: dict[str, Any]
+    An attribute is named by its LDAP display name. The list of protected
+    attributes and the audit log's redaction both go by the name that is
+    sent; an OID, an option (``;binary``) or anything else that is not a
+    plain name would name the same attribute past both (Rowie, A-18).
+    """
+
+    attributes: dict[
+        Annotated[str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9-]{0,254}$")], Any
+    ]
 
 
 # ---------------------------------------------------------------------------
