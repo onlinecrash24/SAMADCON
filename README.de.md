@@ -656,7 +656,7 @@ und ermittelt die Domäne daraus.
 | `SAMADCON_TICKET_LIFETIME` | `10h` | Wie lange ein Kerberos-Ticket gilt. |
 | `SAMADCON_RENEW_LIFETIME` | `7d` | Wie lange es erneuert werden darf. |
 | `SAMADCON_SESSION_IDLE_MINUTES` | `60` | Leerlauf, bevor eine Sitzung verfällt. |
-| `SAMADCON_LOGIN_MAX_ATTEMPTS` | `5` | Fehlanmeldungen je Konto, bevor SAMADCON keine Versuche mehr an den DC weiterreicht — das ist es, was die Weboberfläche davon abhält, eine AD-Kontosperre auszulösen. |
+| `SAMADCON_LOGIN_MAX_ATTEMPTS` | `5` | Fehlanmeldungen, bevor SAMADCON keine Versuche mehr an den DC weiterreicht — das ist es, was die Weboberfläche davon abhält, eine AD-Kontosperre auszulösen. Gezählt wird je Adresse und je Konto von dieser Adresse; falsche Kennwörter von einer Adresse sperren das Konto also nicht an einer anderen. Über alle Adressen hinweg wird ein Konto beim Vierfachen dieses Werts angehalten (20); wählen Sie ihn so, dass das unter der Sperrschwelle Ihrer Domäne bleibt. |
 | `SAMADCON_LOGIN_LOCKOUT_MINUTES` | `5` | Wie lange es dann wartet. |
 
 **Reservierte Namen und geschützte OUs.** Alle drei sind optional; ohne sie ändert sich nichts.

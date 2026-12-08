@@ -638,7 +638,7 @@ the domain out from it.
 | `SAMADCON_TICKET_LIFETIME` | `10h` | How long a Kerberos ticket is good for. |
 | `SAMADCON_RENEW_LIFETIME` | `7d` | How long it may be renewed. |
 | `SAMADCON_SESSION_IDLE_MINUTES` | `60` | Idle time before a session is dropped. |
-| `SAMADCON_LOGIN_MAX_ATTEMPTS` | `5` | Failed sign-ins per account before SAMADCON stops forwarding attempts to the DC — which is what keeps the web form from triggering AD account lockout. |
+| `SAMADCON_LOGIN_MAX_ATTEMPTS` | `5` | Failed sign-ins before SAMADCON stops forwarding attempts to the DC — which is what keeps the web form from triggering AD account lockout. Counted per address, and per account from that address, so wrong passwords from one address do not lock the account out at another. Across all addresses an account is stopped at four times this value (20); set it so that this stays below your domain's lockout threshold. |
 | `SAMADCON_LOGIN_LOCKOUT_MINUTES` | `5` | How long it then waits. |
 
 **Reserved names and protected OUs.** All three are optional, and without them nothing changes.

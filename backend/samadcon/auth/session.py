@@ -160,14 +160,27 @@ class LoginThrottle:
     """Stops repeated failures before they reach the DC.
 
     Without this, the login form would be a convenient way to lock out every
-    account in the domain. Accounts and source addresses are counted
-    separately, so an attacker from one address cannot lock an administrator
-    out of a different one — the account counter still protects AD, but the
-    address counter is what usually trips first.
+    account in the domain. Three things are counted:
+
+    - the address, whatever name it tries;
+    - the account from that address — so wrong passwords from one address do
+      not keep the administrator out at another. They did: the account was
+      counted alone, and anyone who knew a name could lock its owner out of
+      the console every five minutes (Rowie, A-12);
+    - the account from anywhere, at four times the limit. Attempts spread
+      over many addresses fill neither of the other two, and this is what
+      still stops them before the DC locks the account. A domain whose own
+      lockout threshold is lower than that is not protected by it.
+
+    An account is ``user@REALM`` as the caller gives it: the same name in
+    another realm is another account.
     """
+
+    ACCOUNT_BRAKE_FACTOR = 4
 
     def __init__(self, max_attempts: int = 5, lockout_minutes: int = 5) -> None:
         self.max_attempts = max_attempts
+        self.account_brake = max_attempts * self.ACCOUNT_BRAKE_FACTOR
         self.lockout = timedelta(minutes=lockout_minutes)
         self._failures: dict[str, tuple[int, datetime]] = {}
         self._lock = threading.Lock()
@@ -183,10 +196,16 @@ class LoginThrottle:
         return self.max_attempts > 0 and self.lockout > timedelta(0)
 
     def _keys(self, username: str, client_ip: str | None) -> list[str]:
-        keys = [f"user:{username.lower()}"]
+        account = username.lower()
+        # Without an address there is no pair to count; "-" keeps the account
+        # limited at the ordinary threshold all the same.
+        keys = [f"user:{account}", f"pair:{account}|{client_ip or '-'}"]
         if client_ip:
             keys.append(f"ip:{client_ip}")
         return keys
+
+    def _limit(self, key: str) -> int:
+        return self.account_brake if key.startswith("user:") else self.max_attempts
 
     def check(self, username: str, client_ip: str | None = None) -> None:
         self._check(self._keys(username, client_ip))
@@ -213,7 +232,7 @@ class LoginThrottle:
                 if now - last > self.lockout:
                     del self._failures[key]
                     continue
-                if count >= self.max_attempts:
+                if count >= self._limit(key):
                     remaining = int((self.lockout - (now - last)).total_seconds())
                     raise AuthenticationError(
                         "Too many failed sign-in attempts.",
@@ -255,9 +274,12 @@ class LoginThrottle:
             del self._failures[key]
 
     def record_success(self, username: str, client_ip: str | None = None) -> None:
+        """Forget what this address got wrong. The account-wide count stays:
+        one right password must not reset what other addresses built up."""
         with self._lock:
             for key in self._keys(username, client_ip):
-                self._failures.pop(key, None)
+                if not key.startswith("user:"):
+                    self._failures.pop(key, None)
 
 
 _store: SessionStore | None = None

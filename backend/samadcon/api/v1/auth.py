@@ -148,11 +148,16 @@ async def _sign_in(
     registry = get_registry()
     worker = registry.get(session_id)
 
-    def _fail(exc: SamadconError, principal_name: str | None, target: Any = None) -> None:
+    def _fail(
+        exc: SamadconError,
+        principal_name: str | None,
+        target: Any = None,
+        account: str | None = None,
+    ) -> None:
         registry.drop(session_id)
         kerberos.destroy_ticket(ccache)
-        if principal_name:
-            throttle.record_failure(principal_name, address)
+        if account:
+            throttle.record_failure(account, address)
         audit.record(
             action="auth.login",
             actor=principal_name,
@@ -187,7 +192,9 @@ async def _sign_in(
             raise
 
         principal = kerberos.parse_principal(payload.username, target.realm)
-        throttle.check(principal.username, address)
+        # With its realm: `admin` here and `admin` in another domain are two
+        # accounts, and one must not be throttled for the other (A-12).
+        throttle.check(principal.full, address)
 
         try:
             # Ticket acquisition blocks on the network, so it belongs on the
@@ -203,7 +210,7 @@ async def _sign_in(
                 timeout=45,
             )
         except SamadconError as exc:
-            _fail(exc, principal.username, target)
+            _fail(exc, principal.username, target, account=principal.full)
             raise _public(exc) from None
 
         expires_at = kerberos.ticket_expiry(ccache) or kerberos.default_expiry()
@@ -233,7 +240,7 @@ async def _sign_in(
         )
     except SamadconError as exc:
         store.drop(session_id, reason="connect_failed")
-        throttle.record_failure(principal.username, address)
+        throttle.record_failure(principal.full, address)
         audit.record(
             action="auth.login",
             actor=principal.full,
@@ -246,7 +253,7 @@ async def _sign_in(
         )
         raise _public(exc) from None
 
-    throttle.record_success(principal.username, address)
+    throttle.record_success(principal.full, address)
     audit.record(
         action="auth.login",
         actor=principal.full,
