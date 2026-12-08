@@ -304,6 +304,29 @@ def _acquire_via_kinit(
         raise translate(RuntimeError(message or "kinit failed"))
 
 
+def kdcs_for(settings: Any, target: ConnectionTarget) -> tuple[str, ...]:
+    """The KDCs to write into krb5.conf for *target*'s realm.
+
+    The target's own hosts — unless it came from a typed address and names a
+    realm the operator configured. Then it is the operator's hosts: the file
+    is shared by every session, it is written before the password is checked,
+    and a sign-in attempt must not be the way a stranger's host gets into the
+    KDC list of the real domain (Rowie, A-5). The directory connection still
+    goes to the address that was typed.
+    """
+    if target.profile_id is not None:
+        return target.kdcs
+
+    realm = target.realm.upper()
+    default = settings.default_target
+    if default is not None and default.realm.upper() == realm:
+        return tuple(default.hosts)
+    for profile in settings.load_profiles():
+        if profile.realm and profile.realm.upper() == realm:
+            return tuple(profile.hosts or ())
+    return target.kdcs
+
+
 def acquire_ticket(
     principal: Principal,
     password: str,
@@ -324,7 +347,7 @@ def acquire_ticket(
     # Register the realm before asking for a ticket. This is what lets an IP
     # address work: the KDC is named explicitly instead of being looked up in
     # DNS the container may not be able to query.
-    get_krb5_configuration().ensure_realm(target.realm, target.kdcs)
+    get_krb5_configuration().ensure_realm(target.realm, kdcs_for(settings, target))
 
     ccache.parent.mkdir(parents=True, exist_ok=True)
     # Create the file with tight permissions before anything writes secrets to

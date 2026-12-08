@@ -905,6 +905,14 @@ export const de = {
   'error.not_a_site': 'Dieses Objekt ist kein Standort.',
   'error.not_a_dns_zone': 'Dieses Objekt ist keine DNS-Zone.',
   'error.not_an_ou': 'Dieses Objekt ist keine Organisationseinheit.',
+  'error.not_a_gpo': 'Dieses Objekt ist keine Gruppenrichtlinie dieser Domäne.',
+  'error.gplink_not_understood':
+    'Die Verknüpfungen an diesem Container enthalten einen Eintrag, den SAMADCON nicht versteht.',
+  'error.gplink_not_understood.hint':
+    'Beim Speichern ginge er verloren. Sehen Sie sich gPLink mit ADSI-Edit oder ldbedit an und berichtigen Sie den Eintrag dort.',
+  'error.too_many_realms': 'Es sind zu viele Kerberos-Realms registriert.',
+  'error.too_many_realms.hint':
+    'Starten Sie SAMADCON neu; damit vergisst es die Realms, die es aus Anmeldungen gelernt hat.',
   'error.acl_not_editable': 'Diese Berechtigungen enthalten einen Eintrag, der sich hier nicht bearbeiten lässt.',
   'error.acl_not_editable.hint':
     'In der Liste steht ein bedingter Eintrag. Ändern Sie die Berechtigungen dieses Objekts mit einem Werkzeug, das sie binär bearbeitet, etwa ADUC oder samba-tool dsacl.',
@@ -3040,6 +3048,14 @@ export const en: Record<MessageKey, string> = {
   'error.not_a_site': 'This object is not a site.',
   'error.not_a_dns_zone': 'This object is not a DNS zone.',
   'error.not_an_ou': 'This object is not an organizational unit.',
+  'error.not_a_gpo': 'This object is not a group policy of this domain.',
+  'error.gplink_not_understood':
+    'The links on this container hold an entry SAMADCON does not understand.',
+  'error.gplink_not_understood.hint':
+    'Saving would drop it. Look at gPLink with ADSI Edit or ldbedit and correct the entry there.',
+  'error.too_many_realms': 'Too many Kerberos realms are registered.',
+  'error.too_many_realms.hint':
+    'Restart SAMADCON to clear the realms it learned from sign-ins.',
   'error.acl_not_editable': 'These permissions hold an entry that cannot be edited here.',
   'error.acl_not_editable.hint':
     'A conditional entry is in the list. Change the permissions of this object with a tool that edits them in binary form, such as ADUC or samba-tool dsacl.',

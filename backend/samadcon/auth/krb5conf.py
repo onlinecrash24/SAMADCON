@@ -21,6 +21,8 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+from samadcon.core.errors import SamadconError
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_TICKET_LIFETIME = "10h"
@@ -59,6 +61,9 @@ class RealmEntry:
 class Krb5Configuration:
     """Maintains the krb5.conf shared by every session in this process."""
 
+    MAX_REALMS = 64
+    MAX_KDCS = 16
+
     def __init__(
         self,
         path: Path,
@@ -96,6 +101,20 @@ class Krb5Configuration:
             existing = self._realms.get(realm)
             if existing is not None and set(entry.kdcs) <= set(existing.kdcs):
                 return  # nothing new to record
+
+            # Every name a sign-in form sends ends up here, before anyone has
+            # signed in. Bounded, so the file and the table cannot be grown
+            # from outside (Rowie, A-5); far above any real set of domains.
+            grown = len(set(entry.kdcs) | set(existing.kdcs if existing else ()))
+            if (existing is None and len(self._realms) >= self.MAX_REALMS) or (
+                grown > self.MAX_KDCS
+            ):
+                raise SamadconError(
+                    "Too many Kerberos realms are registered.",
+                    code="too_many_realms",
+                    status_code=503,
+                    hint="Restart SAMADCON to clear the realms it learned from sign-ins.",
+                )
 
             if existing is not None:
                 # Keep KDCs we already knew: a second session may have reached
