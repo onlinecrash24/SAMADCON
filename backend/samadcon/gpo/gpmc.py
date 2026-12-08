@@ -54,7 +54,8 @@ def get_links(conn: DirectoryConnection, dn: str) -> dict[str, Any]:
     if entry is None:
         raise NotFound("The container does not exist.", context={"dn": dn})
 
-    parsed = links.parse(values.as_str(entry, "gPLink"))
+    raw = values.as_str(entry, "gPLink")
+    parsed = links.parse(raw)
     known = {gpo["dn"].lower(): gpo for gpo in container.list_gpos(conn)}
 
     resolved = []
@@ -77,8 +78,27 @@ def get_links(conn: DirectoryConnection, dn: str) -> dict[str, Any]:
         "dn": values.as_str(entry, "distinguishedName") or dn,
         "name": values.as_str(entry, "name") or values.name_from_dn(dn),
         "links": resolved,
+        # False when the attribute holds something that is not a link as this
+        # module reads them; the writers below refuse to touch it then.
+        "understood": links.understood(raw),
         "block_inheritance": bool(options & links.BLOCK_INHERITANCE),
     }
+
+
+def _links_to_change(conn: DirectoryConnection, dn: str) -> dict[str, Any]:
+    """The links of *dn*, for a write — refused when not all of it was read."""
+    current = get_links(conn, dn)
+    if not current["understood"]:
+        raise InvalidRequest(
+            "The links on this container hold an entry SAMADCON does not understand.",
+            code="gplink_not_understood",
+            hint=(
+                "Saving would drop it. Look at gPLink with ADSI Edit or ldbedit and "
+                "correct the entry there."
+            ),
+            context={"dn": dn},
+        )
+    return current
 
 
 def _write_links(conn: DirectoryConnection, dn: str, updated: list[dict[str, Any]]) -> None:
@@ -105,7 +125,7 @@ def add_link(
         raise NotFound("The container does not exist.", context={"dn": dn})
     target = container.get_gpo(conn, gpo_dn)
 
-    current = get_links(conn, dn)
+    current = _links_to_change(conn, dn)
     if links.find(current["links"], target["dn"]) is not None:
         raise Conflict(
             "This policy is already linked here.",
@@ -125,7 +145,7 @@ def add_link(
 
 
 def remove_link(conn: DirectoryConnection, dn: str, gpo_dn: str) -> dict[str, Any]:
-    current = get_links(conn, dn)
+    current = _links_to_change(conn, dn)
     index = links.find(current["links"], gpo_dn)
     if index is None:
         raise NotFound(
@@ -147,7 +167,7 @@ def update_link(
     order: int | None = None,
 ) -> dict[str, Any]:
     """Change one link: enable it, enforce it, or move it in the order."""
-    current = get_links(conn, dn)
+    current = _links_to_change(conn, dn)
     index = links.find(current["links"], gpo_dn)
     if index is None:
         raise NotFound(
@@ -161,7 +181,9 @@ def update_link(
     if enforced is not None:
         link["enforced"] = enforced
     link["options"] = links.options_for(
-        enabled=link.get("enabled", True), enforced=link.get("enforced", False)
+        enabled=link.get("enabled", True),
+        enforced=link.get("enforced", False),
+        before=int(link.get("options") or 0),
     )
     updated[index] = link
 

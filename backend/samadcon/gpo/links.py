@@ -36,7 +36,11 @@ BLOCK_INHERITANCE = 0x00000001
 # Ten digits hold every 32-bit value. Unbounded, a few thousand of them made
 # int() raise, and one such link took the management tree from everyone
 # (Rowie, A-4); a longer run simply is not a link.
-_LINK_RE = re.compile(r"\[LDAP://(?P<dn>[^;\]]+);(?P<options>[0-9]{1,10})\]")
+# The scheme in any case: AD compares it that way, and a link written
+# "[ldap://…]" was not seen and therefore dropped by the next save (A-7).
+_LINK_RE = re.compile(
+    r"\[LDAP://(?P<dn>[^;\]]+);(?P<options>[0-9]{1,10})\]", re.IGNORECASE
+)
 
 
 def outside_policies(dn: str) -> bool:
@@ -88,6 +92,17 @@ def parse(gplink: str | None) -> list[dict[str, Any]]:
     return links
 
 
+def understood(gplink: str | None) -> bool:
+    """Whether :func:`parse` accounts for all of *gplink*.
+
+    A save writes the attribute anew from what was parsed. Anything the
+    pattern does not match — another scheme, a malformed entry — would be
+    gone after it, without a word (Rowie, A-7). An attribute that is not
+    fully understood is therefore shown and not rewritten.
+    """
+    return not _LINK_RE.sub("", gplink or "").strip()
+
+
 def format(links: list[dict[str, Any]]) -> str:
     """Write links back, taking the same order :func:`parse` returns."""
     parts = []
@@ -121,8 +136,12 @@ def _check_dn(dn: str) -> None:
             )
 
 
-def options_for(*, enabled: bool = True, enforced: bool = False) -> int:
-    return (0 if enabled else LINK_DISABLED) | (LINK_ENFORCED if enforced else 0)
+def options_for(*, enabled: bool = True, enforced: bool = False, before: int = 0) -> int:
+    """The option value for a link. Bits other than the two known ones are
+    taken over from *before*: nothing here knows what they mean, which is the
+    reason to keep them."""
+    kept = before & ~(LINK_DISABLED | LINK_ENFORCED)
+    return kept | (0 if enabled else LINK_DISABLED) | (LINK_ENFORCED if enforced else 0)
 
 
 def find(links: list[dict[str, Any]], gpo_dn: str) -> int | None:
