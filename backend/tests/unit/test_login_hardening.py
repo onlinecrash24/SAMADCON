@@ -207,3 +207,53 @@ def test_a_finished_sign_in_gives_its_slot_back(client, signs_in, monkeypatch):
     assert client.post("/api/v1/auth/login", json=BODY).status_code == 401
     # Both came back: a third still gets a slot.
     slots.take().release()
+
+
+# --- a refused name leaves nothing behind (A-11) --------------------------
+
+
+def test_a_name_that_is_refused_does_not_keep_its_worker(client, signs_in, monkeypatch):
+    """Reported by Rowie against 0.6.36.
+
+    The worker is created before the name is parsed, and a name the parser
+    refuses raised past every clean-up. No failure was counted either, so
+    nothing slowed it down: 64 such requests, no sign-in needed, and every
+    new sign-in got 503 too_many_sessions until the container was restarted.
+    """
+    from samadcon.api.v1 import auth
+    from samadcon.core.executor import ExecutorRegistry
+
+    registry = ExecutorRegistry(max_sessions=2)
+    monkeypatch.setattr(auth, "get_registry", lambda: registry)
+    try:
+        for _ in range(3):
+            refused = client.post("/api/v1/auth/login", json={"username": "a b", "password": "x"})
+            assert refused.status_code == 401
+            assert refused.json()["error"]["code"] == "invalid_username"
+            assert registry.active_sessions() == 0
+
+        # And the administrator after them still gets in.
+        assert client.post("/api/v1/auth/login", json=BODY).status_code == 200
+    finally:
+        registry.shutdown()
+
+
+def test_an_unexpected_error_does_not_keep_its_worker_either(client, signs_in, monkeypatch):
+    """Whatever goes wrong before the session exists, the worker goes with it."""
+    from samadcon.api.v1 import auth
+    from samadcon.auth import kerberos
+    from samadcon.core.executor import ExecutorRegistry
+
+    registry = ExecutorRegistry(max_sessions=2)
+    monkeypatch.setattr(auth, "get_registry", lambda: registry)
+
+    def breaks(ccache):
+        raise RuntimeError("not an error anyone planned for")
+
+    monkeypatch.setattr(kerberos, "ticket_expiry", breaks)
+    try:
+        with pytest.raises(RuntimeError):
+            client.post("/api/v1/auth/login", json=BODY)
+        assert registry.active_sessions() == 0
+    finally:
+        registry.shutdown()
