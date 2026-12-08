@@ -110,6 +110,36 @@ def unknown_tags(preference: PreferenceType, text: str) -> list[str]:
     return sorted({child.tag for child in root if preference.kind_for_tag(child.tag) is None})
 
 
+# What never leaves the server. `cpassword` is encrypted with a key Microsoft
+# published in 2014, so handing the value on is handing on the password.
+SECRET_ATTRIBUTES = frozenset({"cpassword"})
+_SECRET_IN_MARKUP = re.compile(r'(\bcpassword\s*=\s*)(["\'])[^"\']*\2', re.IGNORECASE)
+
+
+def without_secrets(attributes: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    """*attributes* without a stored password, and whether one was there.
+
+    An empty one — what GPMC writes for a local user without a password — is
+    dropped too and does not count.
+    """
+    secret = {name for name in attributes if name.lower() in SECRET_ATTRIBUTES}
+    kept = {name: value for name, value in attributes.items() if name not in secret}
+    return kept, any(attributes[name] for name in secret)
+
+
+def public(item: dict[str, Any]) -> dict[str, Any]:
+    """One parsed item as it may leave the server (Rowie, A-1).
+
+    :func:`parse` keeps the stored password, because a write starts from the
+    file and has to carry it. What is sent to a browser goes through here:
+    `has_password` says that there is one, and nothing says what it is.
+    """
+    properties, _ = without_secrets(item.get("properties") or {})
+    extra, _ = without_secrets(item.get("extra") or {})
+    children = _SECRET_IN_MARKUP.sub(r"\1\2\2", str(item.get("properties_children") or ""))
+    return {**item, "properties": properties, "extra": extra, "properties_children": children}
+
+
 def _read_item(kind: ItemKind, element: Any) -> dict[str, Any]:
     attributes = dict(element.attrib)
     properties_element = element.find(PROPERTIES_TAG)
@@ -178,9 +208,11 @@ def _read_item(kind: ItemKind, element: Any) -> dict[str, Any]:
         "properties_children": children,
         "values": values,
         "members": members,
-        # A stored password is never shown and never written; it is flagged so
-        # the editor can say why. An empty `cpassword` — which is what GPMC
-        # writes for a local user with no password — is not one.
+        # A stored password is never shown and never introduced; it is flagged
+        # so the editor can say why. It is still in `properties` here, for the
+        # write that has to carry it — :func:`public` is what takes it out.
+        # An empty `cpassword` — which is what GPMC writes for a local user
+        # with no password — is not one.
         "has_password": bool(properties.get("cpassword")),
         "filters": filters,
         "filters_first": filters_first,

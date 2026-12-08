@@ -628,6 +628,17 @@ def _read_redirection(
     return parsed if parsed["folders"] or parsed["other"] else {}
 
 
+def _shown(attributes: Any) -> tuple[dict[str, Any], bool]:
+    """An element's attributes for the report, and whether a password was cut.
+
+    The report is saved as a file and handed on; a `cpassword` in it would be
+    the password itself, the key being public since 2014 (Rowie, A-1).
+    """
+    from samadcon.gpo.preferences import xmlfile
+
+    return xmlfile.without_secrets(dict(attributes))
+
+
 def _read_xml_items(
     share: sysvol.SysvolConnection, path: str, unreadable: list[dict[str, Any]]
 ) -> list[dict[str, Any]] | None:
@@ -653,20 +664,23 @@ def _read_xml_items(
     for element in root:
         item: dict[str, Any] = {
             "element": _tag(element),
-            "attributes": dict(element.attrib),
+            "attributes": _shown(element.attrib)[0],
             "filters": [],
         }
         for child in element:
             if _tag(child) == "Filters":
                 item["filters"] = [
-                    {"element": _tag(entry), "attributes": dict(entry.attrib)} for entry in child
+                    {"element": _tag(entry), "attributes": _shown(entry.attrib)[0]}
+                    for entry in child
                 ]
             else:
                 # Properties carry the setting itself; the item element carries
                 # only its name and action.
-                item.setdefault("properties", []).append(
-                    {"element": _tag(child), "attributes": dict(child.attrib)}
-                )
+                attributes, has_password = _shown(child.attrib)
+                shown: dict[str, Any] = {"element": _tag(child), "attributes": attributes}
+                if has_password:
+                    shown["has_password"] = True
+                item.setdefault("properties", []).append(shown)
         items.append(item)
     return items
 

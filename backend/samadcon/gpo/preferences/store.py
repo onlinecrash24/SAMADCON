@@ -47,7 +47,7 @@ def read(conn: DirectoryConnection, dn: str, type_id: str, half: str) -> dict[st
         "half": half,
         "present": raw is not None,
         "version_number": gpo["version"],
-        "items": _parse(preference, raw),
+        "items": public(_parse(preference, raw)),
     }
 
 
@@ -60,7 +60,10 @@ def read_all(conn: DirectoryConnection, dn: str) -> dict[str, Any]:
         halves: dict[str, Any] = {}
         for half in preference.halves:
             raw = _read_file(conn, gpo, preference, half)
-            halves[half] = {"present": raw is not None, "items": _parse(preference, raw)}
+            halves[half] = {
+                "present": raw is not None,
+                "items": public(_parse(preference, raw)),
+            }
         types[preference.id] = {"halves": halves}
 
     return {"dn": dn, "version_number": gpo["version"], "types": types}
@@ -453,6 +456,15 @@ def _kind(preference: PreferenceType, half: str, kind_id: str | None) -> ItemKin
             },
         )
     return kind
+
+
+def public(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The items as the API answers them: without a stored password.
+
+    Only the two readers use it. A write parses the file itself and keeps
+    what is there.
+    """
+    return [xmlfile.public(item) for item in items]
 
 
 def _parse(preference: PreferenceType, raw: bytes | None) -> list[dict[str, Any]]:
