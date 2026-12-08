@@ -132,7 +132,7 @@ def list_certificates(conn: DirectoryConnection, dn: str) -> list[dict[str, Any]
     for raw in _stored(conn, dn):
         try:
             out.append(describe(x509.load_der_x509_certificate(raw), content=False))
-        except ValueError:
+        except Exception:  # noqa: BLE001 — whatever a prepared value makes the parser raise
             out.append({
                 "fingerprint": _raw_fingerprint(raw),
                 "subject": None,

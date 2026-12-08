@@ -79,6 +79,19 @@ def parse(text: str | None) -> dict[str, Any]:
     users = stored.get("users")
     if isinstance(users, dict):
         document["users"] = {**document["users"], **users}
+
+    # The two values this console acts on, checked for their kind. The object
+    # is written by whoever may write it, not only by SAMADCON: a string
+    # where the list belongs made every field name a letter, and no user
+    # could be created any more (Rowie, A-23). A value of the wrong kind
+    # counts as not set.
+    settings = document["users"]
+    fields = settings.get("required_fields")
+    if not isinstance(fields, list) or not all(isinstance(field, str) for field in fields):
+        logger.warning("users.required_fields in the directory is not a list of names; ignored")
+        settings["required_fields"] = list(DEFAULTS["users"]["required_fields"])
+    if not isinstance(settings.get("cn_source"), str):
+        settings["cn_source"] = DEFAULTS["users"]["cn_source"]
     return document
 
 
