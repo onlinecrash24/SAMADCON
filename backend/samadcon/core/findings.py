@@ -165,7 +165,7 @@ def evaluate_policies(
     for gpo in gpos:
         name = gpo.get("display_name") or gpo.get("name") or ""
         guid = (gpo.get("guid") or "").upper()
-        here = links.get(guid, [])
+        here = [link for link in links.get(guid, []) if not link.get("foreign")]
 
         if not here:
             # Not a fault — a policy may be staged deliberately — but it
@@ -231,6 +231,25 @@ def evaluate_policies(
                     evidence={},
                 )
             )
+
+    # A link that carries a policy's GUID and points somewhere else. Clients
+    # in that container apply whatever the foreign object says, and every
+    # list that goes by GUID shows it under the real policy's name.
+    for places in links.values():
+        for place in places:
+            if place.get("foreign"):
+                found.append(
+                    Finding(
+                        id="gpo_link_foreign",
+                        severity="high",
+                        area="policies",
+                        subject=place.get("container") or "",
+                        evidence={
+                            "container_dn": place.get("container_dn"),
+                            "link": place.get("gpo_dn"),
+                        },
+                    )
+                )
 
     order = {name: index for index, name in enumerate(SEVERITIES)}
     found.sort(

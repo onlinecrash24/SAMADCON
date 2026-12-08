@@ -113,6 +113,8 @@ export function GpoView({ containerDn, onChanged, onOpenPolicy }: GpoViewProps) 
 
   const rows: GpoRow<Gpo>[] = containerDn
     ? (linkedHere?.links ?? []).flatMap((link) => {
+        // A link that only borrows a policy's GUID is not a link to it.
+        if (link.foreign) return []
         const gpo = all.find((item) => item.guid.toUpperCase() === link.guid.toUpperCase())
         // A link can outlive its policy. The tree says so in its own row; here
         // there is no policy to draw, so the row simply is not there.

@@ -130,6 +130,7 @@ export const de = {
   'gpo.allPolicies': 'Alle Richtlinien',
   'gpo.templatesNode': 'Administrative Vorlagen',
   'gpo.linkMissingPolicy': '(Richtlinie existiert nicht mehr)',
+  'gpo.linkForeign': '(Verknüpfung zeigt außerhalb von CN=Policies)',
 
   'splitter.tree': 'Breite des Navigationsbereichs',
   'splitter.detail': 'Breite des Eigenschaftenbereichs',
@@ -1186,6 +1187,9 @@ export const de = {
   'findings.gpo_path_mismatch': 'SYSVOL-Pfad zeigt auf einen fremden Ordner',
   'findings.gpo_path_mismatch.why':
     'gPCFileSysPath nennt nicht den Ordner dieser Richtlinie, sondern einen anderen, etwa den einer anderen Richtlinie. Clients wenden überall dort, wo sie verknüpft ist, an, was in diesem Ordner liegt. Das kann eine Manipulation durch jemanden sein, der die Richtlinie bearbeiten darf.',
+  'findings.gpo_link_foreign': 'Verknüpfung zeigt außerhalb von CN=Policies',
+  'findings.gpo_link_foreign.why':
+    'Dieser Container verknüpft ein Objekt, das die GUID einer Richtlinie im Namen trägt, aber nicht dort liegt, wo Richtlinien liegen. Clients in diesem Container wenden an, was dieses fremde Objekt nennt. Wer gPLink des Containers schreiben darf, kann eine solche Verknüpfung anlegen; prüfen Sie, wer sie gesetzt hat, und entfernen Sie sie.',
 
   'findings.none': 'Keine Auffälligkeiten in den geprüften Bereichen.',
   'findings.unreadable':
@@ -2268,6 +2272,7 @@ export const en: Record<MessageKey, string> = {
   'gpo.allPolicies': 'All policies',
   'gpo.templatesNode': 'Administrative Templates',
   'gpo.linkMissingPolicy': '(the policy no longer exists)',
+  'gpo.linkForeign': '(the link points outside CN=Policies)',
 
   'splitter.tree': 'Width of the navigation pane',
   'splitter.detail': 'Width of the properties pane',
@@ -3310,6 +3315,9 @@ export const en: Record<MessageKey, string> = {
   'findings.gpo_path_mismatch': 'SYSVOL path points to a foreign folder',
   'findings.gpo_path_mismatch.why':
     "gPCFileSysPath names not this policy's folder but another, such as another policy's. Wherever the policy is linked, clients apply what is in that folder. It may be tampering by someone who may edit the policy.",
+  'findings.gpo_link_foreign': 'Link points outside CN=Policies',
+  'findings.gpo_link_foreign.why':
+    "This container links an object that carries a policy's GUID in its name but does not lie where policies lie. Clients in this container apply what that foreign object names. Whoever may write the container's gPLink can create such a link; check who set it, and remove it.",
 
   'findings.none': 'Nothing stands out in the sections that were checked.',
   'findings.unreadable':

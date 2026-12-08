@@ -892,6 +892,8 @@ export interface ContainerLink {
   order: number
   enabled: boolean
   enforced: boolean
+  /** Carries a policy's GUID but points outside CN=Policies: not that policy. */
+  foreign?: boolean
 }
 
 /**

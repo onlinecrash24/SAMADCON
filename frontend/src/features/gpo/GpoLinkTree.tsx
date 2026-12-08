@@ -406,7 +406,7 @@ function ContainerNode({
                   {/* A link can outlive the policy it names. Saying so beats
                       dropping the row: it still costs every client in scope a
                       lookup on each refresh, and nothing else reports it. */}
-                  {link.display_name ?? t('gpo.linkMissingPolicy')}
+                  {link.display_name ?? t(link.foreign ? 'gpo.linkForeign' : 'gpo.linkMissingPolicy')}
                 </span>
                 {!link.enabled && <> <Badge tone="muted">{t('report.linkDisabled')}</Badge></>}
                 {link.enforced && <> <Badge tone="warn">{t('report.linkEnforced')}</Badge></>}

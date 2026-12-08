@@ -101,5 +101,7 @@ def _policy_entries(collected: dict[str, Any]) -> list[dict[str, Any]]:
     entries = []
     for gpo in collected["gpos"]:
         guid = (gpo.get("guid") or "").upper()
-        entries.append({**gpo, "links": links.get(guid, []), "status": state.get(guid)})
+        # A link that only borrows the GUID is not a link to this policy.
+        here = [link for link in links.get(guid, []) if not link.get("foreign")]
+        entries.append({**gpo, "links": here, "status": state.get(guid)})
     return entries

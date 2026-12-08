@@ -36,6 +36,26 @@ BLOCK_INHERITANCE = 0x00000001
 _LINK_RE = re.compile(r"\[LDAP://(?P<dn>[^;\]]+);(?P<options>\d+)\]")
 
 
+def outside_policies(dn: str) -> bool:
+    """Whether a link's DN names something that is not a policy's place.
+
+    A policy lives directly under ``CN=Policies,CN=System`` of a domain. A
+    link can name anything else: an object someone created in their own OU,
+    whose CN is the GUID of a real policy, reads like a link to that policy
+    wherever the name is looked up by GUID — and clients follow the DN
+    (Rowie, A-2). Any domain of the forest counts, so a site may link a
+    policy from another one.
+    """
+    parts = [part.strip() for part in re.split(r"(?<!\\),", dn.strip())]
+    kinds = [part.partition("=")[0].strip().lower() for part in parts]
+    names = [part.partition("=")[2].strip().lower() for part in parts]
+    if len(parts) < 4 or kinds[0] != "cn":
+        return True
+    if (kinds[1], names[1]) != ("cn", "policies") or (kinds[2], names[2]) != ("cn", "system"):
+        return True
+    return any(kind != "dc" for kind in kinds[3:])
+
+
 def parse(gplink: str | None) -> list[dict[str, Any]]:
     """Read a ``gPLink`` value into links, in GPMC's order.
 

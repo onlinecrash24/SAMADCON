@@ -236,6 +236,9 @@ def link_map(conn: DirectoryConnection) -> dict[str, list[dict[str, Any]]]:
                         # a link whose policy is gone — there is no object left
                         # to look one up from.
                         "gpo_dn": link["dn"],
+                        # Named by a policy's GUID, but not where policies
+                        # live: not a link to that policy (links.py).
+                        "foreign": links.outside_policies(link["dn"]),
                         "kind": _container_kind(entry),
                         "order": link["order"],
                         "enabled": link["enabled"],
@@ -281,7 +284,11 @@ def links_by_container(conn: DirectoryConnection) -> dict[str, Any]:
                     # real state, and one the tree should show rather than
                     # silently drop: a link to nothing still costs every client
                     # in scope a lookup on each refresh.
-                    "display_name": names.get(guid),
+                    # And None for a link that names the GUID from somewhere
+                    # else: the real policy's name under a foreign object is
+                    # exactly what such a link is planted for.
+                    "display_name": None if place.get("foreign") else names.get(guid),
+                    "foreign": bool(place.get("foreign")),
                     "order": place["order"],
                     "enabled": place["enabled"],
                     "enforced": place["enforced"],
