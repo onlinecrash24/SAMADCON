@@ -96,6 +96,14 @@ Read this before deciding whether something is a vulnerability.
   the same day in
   [v0.6.29](https://github.com/onlinecrash24/SAMADCON/releases/tag/v0.6.29).
   Deferred: pinning the supply chain by digest, listed below.
+- **December 2026** -- the same reviewer read v0.6.36 against that list:
+  the November fixes held. The second round found nothing critical or high,
+  three medium findings -- a stored preference password (`cpassword`) in
+  the answers and the JSON report, a sign-in name that left its worker
+  behind until nobody could sign in, and DNS edit and delete landing on
+  another node than the one shown -- and twenty smaller ones. Source only,
+  nothing executed. They are fixed in the release after v0.6.36, except
+  what is listed below as accepted.
 
 ## Known and accepted
 
@@ -104,3 +112,34 @@ Read this before deciding whether something is a vulnerability.
   are locked with hashes and npm packages through `package-lock.json`.
 - **The HTTP API is internal.** It follows the console and is neither
   documented nor stable. `/api/docs` is off unless `SAMADCON_API_DOCS=1`.
+
+From the December 2026 review, stated here rather than fixed:
+
+- **A locked, disabled or expired account may answer differently at
+  sign-in** than a wrong password (not measured). Unknown account and wrong password are one answer;
+  these three are not, so that an administrator learns why they cannot get
+  in. The KDC tells anyone who can reach it the same thing.
+- **The sign-in brake across addresses is four times
+  `SAMADCON_LOGIN_MAX_ATTEMPTS`.** Below that, wrong passwords from one
+  address lock the account at that address only. A domain whose own lockout
+  threshold is lower than the product is not protected by it against
+  attempts spread over many addresses.
+- **With `SAMADCON_ALLOW_CUSTOM_SERVERS=1`**, a typed address becomes the
+  KDC of the realm it names, before the password is checked -- unless the
+  operator configured that realm, whose KDCs stay the configured ones. The
+  shipped stack sets `0`; the setting's own default is on.
+- **Deleting an OU with everything in it** asks for confirmation once, for
+  the OU. It does not ask again for an administrator's account inside it.
+- **Reserved names and protected OUs compare text.** An equivalent spelling
+  of a DN (hex escapes, an OID for the attribute type) is not recognised.
+  They are a help, as said above, not a boundary.
+- **The audit log redacts by a list of attribute names**, not by pattern.
+  The raw attribute editor takes plain attribute names only, so the list
+  cannot be bypassed by an OID; an attribute that holds a secret and is not
+  on the list is logged as it is.
+- **In the Markdown export, a backslash directly before a pipe** inside a
+  code span may split a table cell in some renderers. Doubling it would
+  falsify every UNC path in the report.
+- **An operation that times out keeps running** on the session's worker; a
+  write may take effect after the error was shown. Uploads are limited by
+  nginx, so the API run without it (`entrypoint.sh api`) has no limit.
