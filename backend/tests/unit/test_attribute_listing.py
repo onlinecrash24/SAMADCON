@@ -276,3 +276,45 @@ def test_names_are_matched_without_regard_to_case():
     })
     attributes = get_attributes(SchemaConnection(entry), DN, include_empty=True)["attributes"]
     assert list(attributes) == ["CN"]
+
+
+# --- a secret is not a row in a table (A-19) ------------------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["ms-Mcs-AdmPwd", "msLAPS-Password", "msFVE-RecoveryPassword", "userPassword"],
+)
+def test_a_stored_secret_is_named_but_not_shown(name: str):
+    """Reported by Rowie against 0.6.36.
+
+    Showing a LAPS password or a BitLocker key is its own action, and the
+    audit log records who asked. The attribute editor read ``*`` and listed
+    the same values in the clear, by GET and without an entry — the trail an
+    operator relies on had a gap.
+    """
+    result = listing(cn=[b"PC1"], **{name: [b"Sommer-2026-geheim"]})
+    entry = result["attributes"][name]
+
+    assert "Sommer-2026-geheim" not in repr(result)
+    assert entry["values"] == []
+    assert entry["withheld"] == 1
+    assert entry["note"] == "withheld"
+    # Typing over a value nobody was shown is not editing it.
+    assert entry["editable"] is False
+    # Everything beside it is listed as before.
+    assert result["attributes"]["cn"]["values"] == [{"text": "PC1"}]
+
+
+def test_a_binary_secret_is_not_shown_either():
+    result = listing(**{"msLAPS-EncryptedPassword": [bytes([0, 255, 254, 7])]})
+    entry = result["attributes"]["msLAPS-EncryptedPassword"]
+
+    assert entry["values"] == []
+    assert entry["withheld"] == 1
+
+
+def test_key_credentials_are_still_listed():
+    """Public keys, asked for by name; redacted in the log, not a secret here."""
+    result = listing(**{"msDS-KeyCredentialLink": [b"B:8:0102:CN=PC1,DC=test,DC=lan"]})
+    assert result["attributes"]["msDS-KeyCredentialLink"]["values"] != []
