@@ -202,6 +202,13 @@ def update_computer(
     return applied
 
 
+# What marks a domain controller's own account: a writable one is a server
+# trust account in "Domain Controllers" (516), a read-only one a workstation
+# account with partial secrets in "Read-only Domain Controllers" (521).
+_DC_ACCOUNT_FLAGS = uac.SERVER_TRUST_ACCOUNT | uac.PARTIAL_SECRETS_ACCOUNT
+_DC_PRIMARY_GROUPS = frozenset({516, 521})
+
+
 def reset_computer_account(conn: DirectoryConnection, dn: str) -> None:
     """Reset the machine account password to its initial value.
 
@@ -212,7 +219,9 @@ def reset_computer_account(conn: DirectoryConnection, dn: str) -> None:
     """
     from samadcon.ad.users import set_password
 
-    entry = conn.get(dn, attrs=["sAMAccountName", "userAccountControl", "objectClass"])
+    entry = conn.get(
+        dn, attrs=["sAMAccountName", "userAccountControl", "objectClass", "primaryGroupID"]
+    )
     if entry is None:
         raise NotFound("The computer account does not exist.", context={"dn": dn})
 
@@ -221,6 +230,24 @@ def reset_computer_account(conn: DirectoryConnection, dn: str) -> None:
         raise InvalidRequest(
             "This object is not a computer account.",
             code="not_a_computer",
+            context={"dn": dn},
+        )
+
+    # A member rejoins with the password this sets. A domain controller does
+    # not: its account may replicate the directory, and after a reset anyone
+    # who knows its name knows its password (Rowie, A-20). Either sign is
+    # enough — the account flags or the primary group.
+    control = values.as_int(entry, "userAccountControl", 0) or 0
+    group = values.as_int(entry, "primaryGroupID", 0) or 0
+    if control & _DC_ACCOUNT_FLAGS or group in _DC_PRIMARY_GROUPS:
+        raise InvalidRequest(
+            "A domain controller's account is not reset here.",
+            code="domain_controller_account",
+            hint=(
+                "Resetting sets the password to the account name, which is meant "
+                "for a member that rejoins. Demote or rejoin the domain controller "
+                "with its own tools instead."
+            ),
             context={"dn": dn},
         )
 

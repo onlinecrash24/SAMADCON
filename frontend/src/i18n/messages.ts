@@ -901,6 +901,10 @@ export const de = {
   'error.server_unreachable': 'Der Server ist nicht erreichbar.',
   'error.probe_failed': 'Der Server hat keine anonyme Verzeichnisabfrage beantwortet.',
   'error.realm_undetermined': 'Der Server hat seinen Kerberos-Realm nicht preisgegeben.',
+  'error.domain_controller_account':
+    'Das Konto eines Domänencontrollers wird hier nicht zurückgesetzt.',
+  'error.domain_controller_account.hint':
+    'Zurücksetzen setzt das Kennwort auf den Kontonamen; das ist für ein Mitglied gedacht, das neu beitritt. Einen Domänencontroller stufen Sie mit seinen eigenen Werkzeugen herab oder nehmen ihn neu auf.',
   'error.missing_server': 'Es wurde keine Serveradresse angegeben.',
   'error.invalid_server_address': 'Die Serveradresse ist ungültig.',
   'error.missing_realm': 'Es wurde keine Domäne angegeben.',
@@ -3019,6 +3023,9 @@ export const en: Record<MessageKey, string> = {
   'error.missing_server': 'No server address was given.',
   'error.invalid_server_address': 'The server address is invalid.',
   'error.missing_realm': 'No domain was given.',
+  'error.domain_controller_account': 'A domain controller’s account is not reset here.',
+  'error.domain_controller_account.hint':
+    'Resetting sets the password to the account name, which is meant for a member that rejoins. Demote or rejoin a domain controller with its own tools.',
   'error.no_target': 'No domain was given and none is configured.',
   'error.custom_servers_disabled': 'This installation only allows the configured servers.',
   'error.unknown_server_profile': 'The selected server is not configured.',
