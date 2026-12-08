@@ -151,7 +151,15 @@ def delete_ou(conn: DirectoryConnection, dn: str, *, recursive: bool = False) ->
     has to clear it deliberately. What we do is explain that, instead of
     letting the DC return a bare "insufficient access rights".
     """
-    from samadcon.ad.directory import delete_object
+    from samadcon.ad.directory import delete_object, require_kind
+
+    require_kind(
+        conn,
+        dn,
+        "organizationalUnit",
+        code="not_an_ou",
+        message="This object is not an organizational unit.",
+    )
 
     try:
         protected = sacl.is_delete_protected(sacl.read_sddl(conn, dn))

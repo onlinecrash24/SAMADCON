@@ -901,6 +901,9 @@ export const de = {
   'error.bitlocker_key_not_found': 'Dieser Computer hat keinen Schlüssel mit dieser ID.',
   'error.file_in_use': 'Die Datei wird gerade verwendet.',
   'error.not_a_computer': 'Dieses Objekt ist kein Computerkonto.',
+  'error.not_a_site': 'Dieses Objekt ist kein Standort.',
+  'error.not_a_dns_zone': 'Dieses Objekt ist keine DNS-Zone.',
+  'error.not_an_ou': 'Dieses Objekt ist keine Organisationseinheit.',
   'error.domain_controller_account':
     'Das Konto eines Domänencontrollers wird hier nicht zurückgesetzt.',
   'error.domain_controller_account.hint':
@@ -3023,6 +3026,9 @@ export const en: Record<MessageKey, string> = {
   'error.bitlocker_key_not_found': 'This computer has no key with this ID.',
   'error.file_in_use': 'The file is currently in use.',
   'error.not_a_computer': 'This object is not a computer account.',
+  'error.not_a_site': 'This object is not a site.',
+  'error.not_a_dns_zone': 'This object is not a DNS zone.',
+  'error.not_an_ou': 'This object is not an organizational unit.',
   'error.domain_controller_account': 'A domain controller’s account is not reset here.',
   'error.domain_controller_account.hint':
     'Resetting sets the password to the account name, which is meant for a member that rejoins. Demote or rejoin a domain controller with its own tools.',

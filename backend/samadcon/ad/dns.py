@@ -561,8 +561,19 @@ def create_zone(
 
 def delete_zone(conn: DirectoryConnection, zone_dn: str) -> None:
     """Delete a zone and everything in it."""
+    from samadcon.ad.directory import require_kind
+
+    require_kind(
+        conn,
+        zone_dn,
+        "dnsZone",
+        parents=[container for _, container in zone_containers(conn)],
+        code="not_a_dns_zone",
+        message="This object is not a DNS zone.",
+    )
     name = values.name_from_dn(zone_dn)
-    if name in SYSTEM_ZONES:
+    # The directory compares names without regard to case, so this does too.
+    if name.casefold() in {zone.casefold() for zone in SYSTEM_ZONES}:
         raise InvalidRequest(
             "This zone is maintained by the directory and cannot be deleted.",
             code="system_zone",

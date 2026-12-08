@@ -764,6 +764,34 @@ def rename_object(conn: DirectoryConnection, dn: str, new_name: str) -> str:
     return new_dn
 
 
+def require_kind(
+    conn: DirectoryConnection,
+    dn: str,
+    object_class: str,
+    *,
+    parents: list[str] | None = None,
+    code: str,
+    message: str,
+) -> None:
+    """Refuse unless *dn* is an object of *object_class*, under one of *parents*.
+
+    For the routes that delete one kind of thing. They took any DN and removed
+    what lay there with everything below it; the console only sends the right
+    one, but nothing on the server said so (Rowie, A-15).
+    """
+    from samadcon.ad.write_guard import dn_key
+
+    entry = conn.get(dn, attrs=["objectClass"])
+    if entry is None:
+        raise NotFound("The directory object does not exist.", context={"dn": dn})
+
+    classes = {name.lower() for name in values.as_list(entry, "objectClass")}
+    parent = values.parent_dn(dn) or ""
+    in_place = parents is None or dn_key(parent) in {dn_key(allowed) for allowed in parents}
+    if object_class.lower() not in classes or not in_place:
+        raise InvalidRequest(message, code=code, context={"dn": dn})
+
+
 def delete_object(
     conn: DirectoryConnection,
     dn: str,

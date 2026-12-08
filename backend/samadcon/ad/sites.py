@@ -315,6 +315,17 @@ def delete_site(conn: DirectoryConnection, dn: str) -> None:
     if not conn.exists(dn):
         raise NotFound("The site does not exist.", code="site_not_found", context={"dn": dn})
 
+    from samadcon.ad.directory import require_kind
+
+    require_kind(
+        conn,
+        dn,
+        "site",
+        parents=[sites_dn(conn)],
+        code="not_a_site",
+        message="This object is not a site.",
+    )
+
     servers = list_servers(conn, dn)
     if servers:
         raise Conflict(
