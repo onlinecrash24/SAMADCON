@@ -555,15 +555,29 @@ class AssignWmiFilterRequest(StrictModel):
 # ---------------------------------------------------------------------------
 
 
+# Both GUID fields of an ACE go into an SDDL string. Anything but a GUID there
+# can close the entry early and open another: ";;WD)(A;;GA;" was full control
+# for Everyone (Rowie, A-16).
+_HEX = "[0-9A-Fa-f]"
+_BARE_GUID = f"{_HEX}{{8}}(-{_HEX}{{4}}){{3}}-{_HEX}{{12}}"
+GUID_PATTERN = rf"^(\{{{_BARE_GUID}\}}|{_BARE_GUID})$"
+
+
 class AddAceRequest(StrictModel):
     trustee_sid: str = Field(min_length=3, max_length=184, pattern=r"^S-\d+-\d+(-\d+)*$")
     mask: int = Field(gt=0, le=0xFFFFFFFF, description="Access mask; see samadcon.ad.rights")
     deny: bool = False
     object_guid: str | None = Field(
-        default=None, max_length=38, description="Extended right, class or attribute the ACE covers"
+        default=None,
+        max_length=38,
+        pattern=GUID_PATTERN,
+        description="Extended right, class or attribute the ACE covers",
     )
     applies_to_guid: str | None = Field(
-        default=None, max_length=38, description="Object class the ACE is inherited to"
+        default=None,
+        max_length=38,
+        pattern=GUID_PATTERN,
+        description="Object class the ACE is inherited to",
     )
     inherit_to_children: bool = False
     expected_sddl: str | None = Field(
@@ -589,8 +603,8 @@ class AceSpec(StrictModel):
     trustee_sid: str = Field(min_length=3, max_length=184, pattern=r"^S-\d+-\d+(-\d+)*$")
     mask: int = Field(gt=0, le=0xFFFFFFFF)
     deny: bool = False
-    object_guid: str | None = Field(default=None, max_length=38)
-    applies_to_guid: str | None = Field(default=None, max_length=38)
+    object_guid: str | None = Field(default=None, max_length=38, pattern=GUID_PATTERN)
+    applies_to_guid: str | None = Field(default=None, max_length=38, pattern=GUID_PATTERN)
     inherit_to_children: bool = False
 
 
