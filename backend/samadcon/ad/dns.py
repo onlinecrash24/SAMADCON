@@ -130,6 +130,24 @@ def relative_name(name: str, zone: str) -> str:
     return text
 
 
+def existing_node(name: str) -> str:
+    """The name of a node that is already there, exactly as the list gave it.
+
+    Not :func:`relative_name`: that tidies what someone typed, and tidying the
+    name of an existing node addresses a different one. A node literally
+    called ``www.example.lan`` in zone ``example.lan`` became ``www``, so
+    clearing away a planted decoy deleted the real record beside it (Rowie,
+    A-13). Edit and delete therefore take the node name as it is.
+    """
+    if not (name or "").strip():
+        raise InvalidRequest(
+            "The record's name is missing.",
+            code="missing_record_name",
+            hint="Use '@' for the zone's own records.",
+        )
+    return name
+
+
 def absolute_name(node: str, zone: str) -> str:
     """The fully qualified name of a node."""
     zone_name = zone.strip().rstrip(".").lower()
@@ -357,7 +375,7 @@ def update_record(
     clean = dnsrecords.validate_data(kind, data)
     seconds = dnsrecords.validate_ttl(ttl)
 
-    node = relative_name(name, zone_name)
+    node = existing_node(name)
     dn = node_dn(zone_dn, node)
 
     # Read first: an edit that finds nothing to change must not have moved the
@@ -421,7 +439,7 @@ def delete_record(
 ) -> dict[str, Any]:
     """Remove one record. The node goes too once its last record is gone."""
     kind = record_type.strip().upper()
-    node = relative_name(name, zone_name)
+    node = existing_node(name)
     dn = node_dn(zone_dn, node)
 
     # Read first: a deletion that finds nothing must not have moved the zone's
