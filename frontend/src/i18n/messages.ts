@@ -905,6 +905,12 @@ export const de = {
   'error.not_a_site': 'Dieses Objekt ist kein Standort.',
   'error.not_a_dns_zone': 'Dieses Objekt ist keine DNS-Zone.',
   'error.not_an_ou': 'Dieses Objekt ist keine Organisationseinheit.',
+  'error.acl_not_editable': 'Diese Berechtigungen enthalten einen Eintrag, der sich hier nicht bearbeiten lässt.',
+  'error.acl_not_editable.hint':
+    'In der Liste steht ein bedingter Eintrag. Ändern Sie die Berechtigungen dieses Objekts mit einem Werkzeug, das sie binär bearbeitet, etwa ADUC oder samba-tool dsacl.',
+  'error.unsafe_redirection_value':
+    'Dieser Wert enthält Zeichen, die den Aufbau der Datei ändern würden.',
+  'error.unsafe_redirection_value.hint': 'Zeilenumbrüche sind hier nicht erlaubt.',
   'error.domain_controller_account':
     'Das Konto eines Domänencontrollers wird hier nicht zurückgesetzt.',
   'error.domain_controller_account.hint':
@@ -3034,6 +3040,12 @@ export const en: Record<MessageKey, string> = {
   'error.not_a_site': 'This object is not a site.',
   'error.not_a_dns_zone': 'This object is not a DNS zone.',
   'error.not_an_ou': 'This object is not an organizational unit.',
+  'error.acl_not_editable': 'These permissions hold an entry that cannot be edited here.',
+  'error.acl_not_editable.hint':
+    'A conditional entry is in the list. Change the permissions of this object with a tool that edits them in binary form, such as ADUC or samba-tool dsacl.',
+  'error.unsafe_redirection_value':
+    'This value contains characters that would change the file’s structure.',
+  'error.unsafe_redirection_value.hint': 'Line breaks are not allowed here.',
   'error.domain_controller_account': 'A domain controller’s account is not reset here.',
   'error.domain_controller_account.hint':
     'Resetting sets the password to the account name, which is meant for a member that rejoins. Demote or rejoin a domain controller with its own tools.',

@@ -37,6 +37,7 @@ from samadcon.ad import values as ad_values
 from samadcon.ad.connection import DirectoryConnection
 from samadcon.core.errors import Conflict, InvalidRequest
 from samadcon.gpo import container, cse, sysvol
+from samadcon.gpo.lines import breaks_line
 
 logger = logging.getLogger(__name__)
 
@@ -242,6 +243,20 @@ def set_target(
     *path* of None removes that pairing; removing the last one for a folder
     removes the folder from the header too.
     """
+    # Each of the three is written into the file as it comes: the folder and
+    # the group into a section header, the path as a value. None may end its
+    # line or close its header (Rowie, A-6). A path keeps its brackets and
+    # equals signs — only what would start a new line is refused in it.
+    checked = (("guid", guid, "[]=;"), ("sid", sid, "[]=;"), ("path", path, ""))
+    for what, given, forbidden in checked:
+        if given is not None and (breaks_line(given) or any(c in given for c in forbidden)):
+            raise InvalidRequest(
+                "This value contains characters that would change the file's structure.",
+                code="unsafe_redirection_value",
+                hint="Line breaks are not allowed here.",
+                context={"reason": what},
+            )
+
     parsed = parse(text) if text else {"folders": [], "version": {}}
     folders = [dict(item) for item in parsed["folders"]]
     guid = guid.upper()

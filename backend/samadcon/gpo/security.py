@@ -42,6 +42,7 @@ from samadcon.ad import values as ad_values
 from samadcon.ad.connection import DirectoryConnection
 from samadcon.core.errors import Conflict, InvalidRequest
 from samadcon.gpo import container, cse, security_catalogue, sysvol
+from samadcon.gpo.lines import breaks_line
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +164,7 @@ def check_safe(text: str, what: str) -> str:
     Brackets and the equals sign go with it: both change what a line means.
     Backslashes stay — ``[Registry Values]`` keys are registry paths.
     """
-    if any(char in text for char in "\r\n\x00[]=") or text != text.strip():
+    if breaks_line(text) or any(char in text for char in "[]=") or text != text.strip():
         raise InvalidRequest(
             f"This {what} contains characters that would change the file's structure.",
             code="unsafe_security_name",
@@ -184,7 +185,7 @@ def set_value(
     """
     check_safe(section, "section")
     check_safe(key, "key")
-    if value is not None and any(char in value for char in "\r\n\x00"):
+    if value is not None and breaks_line(value):
         raise InvalidRequest(
             "This value contains a line break.",
             code="unsafe_security_value",
@@ -227,7 +228,7 @@ def format_trustees(trustees: list[str]) -> str:
             continue
         # A comma would split one trustee into two, the rest would end the
         # line — same class of problem as check_safe guards against.
-        if any(char in cleaned for char in "\r\n\x00,[]="):
+        if breaks_line(cleaned) or any(char in cleaned for char in ",[]="):
             raise InvalidRequest(
                 "This account name contains characters the file cannot carry.",
                 code="unsafe_security_value",
