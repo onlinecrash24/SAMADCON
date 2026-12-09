@@ -563,15 +563,18 @@ def delete_zone(conn: DirectoryConnection, zone_dn: str) -> None:
     """Delete a zone and everything in it."""
     from samadcon.ad.directory import require_kind
 
-    require_kind(
+    entry = require_kind(
         conn,
         zone_dn,
         "dnsZone",
         parents=[container for _, container in zone_containers(conn)],
         code="not_a_dns_zone",
         message="This object is not a DNS zone.",
+        attrs=("name",),
     )
-    name = values.name_from_dn(zone_dn)
+    # The name the directory gives, not the one in the request: a DN can spell
+    # the same name with a hex escape (Rowie, A-15).
+    name = values.as_str(entry, "name") or values.name_from_dn(zone_dn)
     # The directory compares names without regard to case, so this does too.
     if name.casefold() in {zone.casefold() for zone in SYSTEM_ZONES}:
         raise InvalidRequest(

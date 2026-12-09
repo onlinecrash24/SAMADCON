@@ -772,8 +772,12 @@ def require_kind(
     parents: list[str] | None = None,
     code: str,
     message: str,
-) -> None:
+    attrs: tuple[str, ...] = (),
+) -> Any:
     """Refuse unless *dn* is an object of *object_class*, under one of *parents*.
+
+    Returns the entry, with *attrs* read along, for a caller that needs to
+    know more about what it is about to delete.
 
     For the routes that delete one kind of thing. They took any DN and removed
     what lay there with everything below it; the console only sends the right
@@ -781,7 +785,7 @@ def require_kind(
     """
     from samadcon.ad.write_guard import dn_key
 
-    entry = conn.get(dn, attrs=["objectClass"])
+    entry = conn.get(dn, attrs=["objectClass", *attrs])
     if entry is None:
         raise NotFound("The directory object does not exist.", context={"dn": dn})
 
@@ -790,6 +794,7 @@ def require_kind(
     in_place = parents is None or dn_key(parent) in {dn_key(allowed) for allowed in parents}
     if object_class.lower() not in classes or not in_place:
         raise InvalidRequest(message, code=code, context={"dn": dn})
+    return entry
 
 
 def delete_object(
