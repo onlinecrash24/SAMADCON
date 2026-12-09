@@ -797,6 +797,22 @@ def require_kind(
     return entry
 
 
+def shown_changes(applied: dict[str, Any]) -> dict[str, Any]:
+    """What a change of raw attributes answers with.
+
+    The old and new value of each attribute — except for the ones the listing
+    withholds. Their old value came back in the clear, so writing over a
+    stored secret was a way to read it (Rowie, A-19). The audit log has the
+    change, redacted the same way.
+    """
+    return {
+        name: {"old": None, "new": None, "withheld": True}
+        if name.lower() in WITHHELD_ATTRIBUTES
+        else change
+        for name, change in applied.items()
+    }
+
+
 def delete_object(
     conn: DirectoryConnection,
     dn: str,

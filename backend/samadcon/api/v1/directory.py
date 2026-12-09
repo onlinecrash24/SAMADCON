@@ -189,7 +189,7 @@ async def update_attributes(
             label="directory.update_attributes",
         )
         record["changes"] = applied
-    return {"dn": dn, "applied": applied}
+    return {"dn": dn, "applied": directory.shown_changes(applied)}
 
 
 @router.post("/object/move")
