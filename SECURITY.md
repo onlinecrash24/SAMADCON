@@ -102,8 +102,10 @@ Read this before deciding whether something is a vulnerability.
   the answers and the JSON report, a sign-in name that left its worker
   behind until nobody could sign in, and DNS edit and delete landing on
   another node than the one shown -- and twenty smaller ones. Source only,
-  nothing executed. They are fixed in the release after v0.6.36, except
-  what is listed below as accepted.
+  nothing executed. A re-check of the fixes before the release found six
+  of them incomplete and two new points in the fixes themselves; those are
+  corrected in the same release. What is fixed is in the release after
+  v0.6.36; what is not is listed below, as accepted or as open.
 
 ## Known and accepted
 
@@ -123,16 +125,33 @@ From the December 2026 review, stated here rather than fixed:
   `SAMADCON_LOGIN_MAX_ATTEMPTS`.** Below that, wrong passwords from one
   address lock the account at that address only. A domain whose own lockout
   threshold is lower than the product is not protected by it against
-  attempts spread over many addresses.
+  attempts spread over many addresses. The brake is itself a way to lock
+  an account out of the console: that many wrong passwords from several
+  addresses close it from everywhere for the lockout time, and a successful
+  sign-in does not reset the count.
 - **With `SAMADCON_ALLOW_CUSTOM_SERVERS=1`**, a typed address becomes the
   KDC of the realm it names, before the password is checked -- unless the
-  operator configured that realm, whose KDCs stay the configured ones. The
-  shipped stack sets `0`; the setting's own default is on.
+  operator configured that realm, whose KDCs stay the configured ones. A
+  server profile that names no realm is covered from the first sign-in
+  through it, not before. The shipped stack sets `0`; the setting's own
+  default is on.
+- **The realms learned from sign-ins are bounded** (64, and 16 addresses
+  each). When the table is full, the realm named longest ago makes room; a
+  session still signed in to it finds its KDC through DNS or signs in
+  again. Configured realms are not counted and never dropped.
+- **A configured realm asks only its configured KDCs for a ticket.** If
+  that domain controller is down and another one of the domain is typed as
+  the server, the directory connection goes to the typed address and the
+  ticket request does not (whether Kerberos then finds one through DNS is
+  not measured). Name every domain controller in `SAMADCON_DC_HOSTS` or in
+  the profile.
 - **Deleting an OU with everything in it** asks for confirmation once, for
   the OU. It does not ask again for an administrator's account inside it.
 - **Reserved names and protected OUs compare text.** An equivalent spelling
-  of a DN (hex escapes, an OID for the attribute type) is not recognised.
-  They are a help, as said above, not a boundary.
+  of a DN (hex escapes, an OID for the attribute type, `<GUID=...>` or
+  `<SID=...>`, spaces around a value) is not recognised, and a membership
+  is checked by the group's DN only. They are a help, as said above, not a
+  boundary.
 - **The audit log redacts by a list of attribute names**, not by pattern.
   The raw attribute editor takes plain attribute names only, so the list
   cannot be bypassed by an OID; an attribute that holds a secret and is not
@@ -143,3 +162,16 @@ From the December 2026 review, stated here rather than fixed:
 - **An operation that times out keeps running** on the session's worker; a
   write may take effect after the error was shown. Uploads are limited by
   nginx, so the API run without it (`entrypoint.sh api`) has no limit.
+
+Reported in the same review, not changed and not yet decided:
+
+- A link to a policy's GUID under another domain's `CN=Policies` is shown
+  with the name of the policy of that GUID here.
+- Deletion protection is recognised without looking at the entry's flags,
+  and setting it does not check for a concurrent change.
+- The domain controller's own error text reaches the signed-in
+  administrator as the detail of an error.
+- Write functions for sites other than deleting one do not check the kind
+  of object they are given.
+- Some request fields have no upper bound, and the caches for SIDs and for
+  the rights catalogue are shared by all sessions of the process.
