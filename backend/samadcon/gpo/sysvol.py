@@ -346,7 +346,7 @@ class SysvolConnection:
             # middle of a character is damaged, not unreadable (Rowie, A-4).
             return raw.decode("utf-16", "replace")
         if raw.startswith(b"\xef\xbb\xbf"):
-            return raw.decode("utf-8-sig")
+            return raw.decode("utf-8-sig", "replace")
         return raw.decode("utf-8", "replace")
 
     def listdir(self, path: str) -> list[dict[str, Any]]:
