@@ -18,6 +18,7 @@ from samadcon.ad import values
 from samadcon.ad.connection import SCOPE_BASE, SCOPE_ONELEVEL, DirectoryConnection
 from samadcon.core.errors import Conflict, InvalidRequest, NotFound
 from samadcon.gpo import sysvol
+from samadcon.gpo.lines import breaks_line
 
 logger = logging.getLogger(__name__)
 
@@ -254,6 +255,21 @@ def status(conn: DirectoryConnection, gpo: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _one_line(name: str) -> str:
+    """Refuse a policy name that would not stay one line of ``GPT.INI``.
+
+    The name is written there as ``displayName=``, and the file is read back
+    line by line (Rowie, A-6).
+    """
+    if breaks_line(name):
+        raise InvalidRequest(
+            "The name contains a line break.",
+            code="unsafe_gpo_name",
+            hint="Line breaks are not allowed in the name of a policy.",
+        )
+    return name
+
+
 def create_gpo(conn: DirectoryConnection, display_name: str) -> dict[str, Any]:
     """Create a GPO in both halves.
 
@@ -272,9 +288,10 @@ def create_gpo(conn: DirectoryConnection, display_name: str) -> dict[str, Any]:
     policy created, copied or restored here kept the share's permissions
     below its top folder — ``samba-tool ntacl sysvolcheck`` stopped there.
     """
+    name = _one_line((display_name or "").strip())
+
     import ldb
 
-    name = (display_name or "").strip()
     if not name:
         raise InvalidRequest("The name is missing.", code="missing_name")
 
@@ -455,7 +472,7 @@ def rename_gpo(conn: DirectoryConnection, dn: str, display_name: str) -> dict[st
     The object itself keeps its GUID — that is what links point at, so a
     rename that moved the object would break every link to it.
     """
-    name = (display_name or "").strip()
+    name = _one_line((display_name or "").strip())
     if not name:
         raise InvalidRequest("The name is missing.", code="missing_name")
 

@@ -43,6 +43,7 @@ from samadcon.ad import values as ad_values
 from samadcon.ad.connection import DirectoryConnection
 from samadcon.core.errors import Conflict, InvalidRequest
 from samadcon.gpo import container, cse, sysvol
+from samadcon.gpo.lines import breaks_line
 
 logger = logging.getLogger(__name__)
 
@@ -210,6 +211,15 @@ def render(
     for name in names:
         lines.append(f"[{name}]")
         for index, script in enumerate(sections[name]):
+            # One line each, and the reader splits on more than CR and LF: a
+            # command with a break in it was a second script, or a new
+            # section, on the next read (Rowie, A-6).
+            if breaks_line(script.command) or breaks_line(script.parameters):
+                raise InvalidRequest(
+                    "A script line contains a line break.",
+                    code="unsafe_script_value",
+                    hint="Line breaks are not allowed in a command or its parameters.",
+                )
             lines.append(f"{index}CmdLine={script.command}")
             lines.append(f"{index}Parameters={script.parameters}")
 
