@@ -21,8 +21,6 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from samadcon.core.errors import SamadconError
-
 logger = logging.getLogger(__name__)
 
 DEFAULT_TICKET_LIFETIME = "10h"
@@ -77,6 +75,7 @@ class Krb5Configuration:
         self.renew_lifetime = renew_lifetime
         self.default_ccache_dir = default_ccache_dir
         self._realms: dict[str, RealmEntry] = {}
+        self._pinned: set[str] = set()
         self._default_realm: str | None = None
         self._lock = threading.Lock()
 
@@ -99,28 +98,23 @@ class Krb5Configuration:
 
         with self._lock:
             existing = self._realms.get(realm)
-            if existing is not None and set(entry.kdcs) <= set(existing.kdcs):
-                return  # nothing new to record
-
-            # Every name a sign-in form sends ends up here, before anyone has
-            # signed in. Bounded, so the file and the table cannot be grown
-            # from outside (Rowie, A-5); far above any real set of domains.
-            grown = len(set(entry.kdcs) | set(existing.kdcs if existing else ()))
-            if (existing is None and len(self._realms) >= self.MAX_REALMS) or (
-                grown > self.MAX_KDCS
-            ):
-                raise SamadconError(
-                    "Too many Kerberos realms are registered.",
-                    code="too_many_realms",
-                    status_code=503,
-                    hint="Restart SAMADCON to clear the realms it learned from sign-ins.",
-                )
-
             if existing is not None:
+                # Named again is in use: the last to make room (see below).
+                self._realms[realm] = self._realms.pop(realm)
+                if set(entry.kdcs) <= set(existing.kdcs):
+                    return  # nothing new to record
+
                 # Keep KDCs we already knew: a second session may have reached
                 # the domain through a different address.
                 merged = tuple(dict.fromkeys((*existing.kdcs, *entry.kdcs)))
+                if realm in self._pinned:
+                    merged = merged[: self.MAX_KDCS]
+                else:
+                    merged = merged[-self.MAX_KDCS :]
                 entry = RealmEntry(realm=realm, kdcs=merged)
+            else:
+                entry = RealmEntry(realm=realm, kdcs=entry.kdcs[-self.MAX_KDCS :])
+                self._make_room()
 
             self._realms[realm] = entry
             if self._default_realm is None:
@@ -128,6 +122,58 @@ class Krb5Configuration:
             self._write()
 
         logger.info("krb5 realm registered: %s (kdc=%s)", realm, ", ".join(entry.kdcs) or "via DNS")
+
+    def pin(self, realm: str, kdcs: tuple[str, ...] | list[str] = ()) -> None:
+        """Record *realm* as the operator's, with exactly these KDCs.
+
+        For the configured domain and for every server profile. A pinned realm
+        is not counted against the bound, never makes room for another, and
+        what a sign-in attempt wrote into it before is dropped (Rowie, A-5).
+        """
+        realm = _plain(realm.strip().upper(), "the realm")
+        if not realm:
+            return
+        entry = RealmEntry(
+            realm=realm,
+            kdcs=tuple(dict.fromkeys(_plain(k, "the KDC") for k in kdcs if k))[: self.MAX_KDCS],
+        )
+        with self._lock:
+            if realm in self._pinned and self._realms.get(realm) == entry:
+                return
+            self._pinned.add(realm)
+            self._realms[realm] = entry
+            if self._default_realm is None:
+                self._default_realm = realm
+            self._write()
+
+        logger.info("krb5 realm pinned: %s (kdc=%s)", realm, ", ".join(entry.kdcs) or "via DNS")
+
+    def pinned(self, realm: str) -> tuple[str, ...] | None:
+        """The operator's KDCs for *realm*, or None if it is not the operator's."""
+        realm = realm.strip().upper()
+        with self._lock:
+            if realm not in self._pinned:
+                return None
+            return self._realms[realm].kdcs
+
+    def _make_room(self) -> None:
+        """Drop the realm named longest ago, if the table is full.
+
+        Every name a sign-in form sends ends up in the table, before anyone
+        has signed in, so it is bounded (Rowie, A-5). The bound used to refuse
+        the next realm — and sixty-four made-up names then closed the console
+        to every domain not yet in the table, until the restart (N-1). Now the
+        oldest one learned from a sign-in goes. A session still signed in to
+        it falls back to finding its KDC through DNS.
+        """
+        learned = [name for name in self._realms if name not in self._pinned]
+        while len(learned) >= self.MAX_REALMS:
+            gone = learned.pop(0)
+            del self._realms[gone]
+            if self._default_realm == gone:
+                # Only without a configured domain, where the default is
+                # simply the first realm named; the next one takes its place.
+                self._default_realm = None
 
     def set_default_realm(self, realm: str) -> None:
         realm = _plain(realm.strip().upper(), "the realm")
@@ -228,8 +274,17 @@ def get_krb5_configuration() -> Krb5Configuration:
             # A configured default realm should be usable from the first
             # request, before anyone signs in.
             if settings.realm:
-                _configuration.ensure_realm(settings.realm, tuple(settings.dc_hosts))
+                _configuration.pin(settings.realm, tuple(settings.dc_hosts))
                 _configuration.set_default_realm(settings.realm)
+            # The profiles' realms too: they are the operator's from the
+            # start, not from the first sign-in through them (Rowie, N-1).
+            for profile in settings.load_profiles():
+                if not profile.realm:
+                    continue  # known once someone signs in through it
+                try:
+                    _configuration.pin(profile.realm, tuple(profile.hosts or ()))
+                except ValueError:
+                    logger.warning("server profile %s: realm or host not usable", profile.id)
         return _configuration
 
 

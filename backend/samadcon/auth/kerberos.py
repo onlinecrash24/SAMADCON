@@ -304,7 +304,9 @@ def _acquire_via_kinit(
         raise translate(RuntimeError(message or "kinit failed"))
 
 
-def kdcs_for(settings: Any, target: ConnectionTarget) -> tuple[str, ...]:
+def kdcs_for(
+    settings: Any, target: ConnectionTarget, configuration: Any = None
+) -> tuple[str, ...]:
     """The KDCs to write into krb5.conf for *target*'s realm.
 
     The target's own hosts — unless it came from a typed address and names a
@@ -324,7 +326,10 @@ def kdcs_for(settings: Any, target: ConnectionTarget) -> tuple[str, ...]:
     for profile in settings.load_profiles():
         if profile.realm and profile.realm.upper() == realm:
             return tuple(profile.hosts or ())
-    return target.kdcs
+    # A profile that names no realm: its realm is known once someone has
+    # signed in through it, and is the operator's from then on.
+    pinned = configuration.pinned(realm) if configuration is not None else None
+    return pinned if pinned is not None else target.kdcs
 
 
 def acquire_ticket(
@@ -347,7 +352,14 @@ def acquire_ticket(
     # Register the realm before asking for a ticket. This is what lets an IP
     # address work: the KDC is named explicitly instead of being looked up in
     # DNS the container may not be able to query.
-    get_krb5_configuration().ensure_realm(target.realm, kdcs_for(settings, target))
+    configuration = get_krb5_configuration()
+    kdcs = kdcs_for(settings, target, configuration)
+    if target.profile_id is not None:
+        # Reached through what the operator configured, so the realm is the
+        # operator's — also the one a profile without a realm was probed for.
+        configuration.pin(target.realm, kdcs)
+    else:
+        configuration.ensure_realm(target.realm, kdcs)
 
     ccache.parent.mkdir(parents=True, exist_ok=True)
     # Create the file with tight permissions before anything writes secrets to
