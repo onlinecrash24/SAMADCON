@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from samadcon.ad.target import ConnectionTarget
+from samadcon.ad.target import ConnectionTarget, is_domain_name
 from samadcon.config import Settings
 from samadcon.core.errors import AuthenticationError, SamadconError, translate
 
@@ -86,11 +86,14 @@ def parse_principal(raw: str, default_realm: str) -> Principal:
 
     if "@" in value:
         username, _, realm = value.partition("@")
-        realm = realm.upper()
+        # One spelling for one realm: the counter of failed sign-ins is
+        # kept by this name (Rowie, A-12).
+        realm = realm.strip().rstrip(".").upper()
     else:
         username, realm = value, default_realm.upper()
 
-    if not _PRINCIPAL_RE.match(username):
+    # fullmatch: ``$`` also matches before a final line break (Rowie, A-10).
+    if not _PRINCIPAL_RE.fullmatch(username) or (realm and not is_domain_name(realm)):
         raise AuthenticationError(
             "The user name contains invalid characters.", code="invalid_username"
         )
