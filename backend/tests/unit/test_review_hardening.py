@@ -72,14 +72,11 @@ def test_the_configured_domain_keeps_the_hosts_it_was_reached_through() -> None:
 
 def test_the_realm_table_does_not_grow_without_end(tmp_path) -> None:
     config = Krb5Configuration(tmp_path / "krb5.conf")
-    for index in range(Krb5Configuration.MAX_REALMS):
-        config.ensure_realm(f"R{index}.LAN", (f"10.0.0.{index % 250}",))
+    for index in range(Krb5Configuration.MAX_REALMS * 2):
+        config.ensure_realm(f"R{index}.LAN", (f"10.0.{index // 250}.{index % 250}",))
 
-    with pytest.raises(SamadconError) as refused:
-        config.ensure_realm("ONE-MORE.LAN", ("10.0.1.1",))
-    assert refused.value.code == "too_many_realms"
-    # A realm already in the table is still served.
-    config.ensure_realm("R0.LAN", ("10.0.0.0",))
+    # Bounded by making room, not by refusing: see test_recheck_of_the_review.
+    assert len(config.known_realms()) == Krb5Configuration.MAX_REALMS
 
 
 # --- A-7 ------------------------------------------------------------------
