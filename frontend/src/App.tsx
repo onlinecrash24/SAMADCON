@@ -524,7 +524,7 @@ function Console() {
 
         {snapin === 'dns' ? (
           <div className="pane pane--list">
-            <DnsView zone={dnsZone} onChanged={onChanged} />
+            <DnsView zone={dnsZone} onChanged={onChanged} onSelectZone={setDnsZone} />
           </div>
         ) : snapin === 'sites' ? (
           <div className="pane pane--list">

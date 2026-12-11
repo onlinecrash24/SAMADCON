@@ -4,6 +4,9 @@
  * Records are listed one per row rather than grouped by name, which is how a
  * zone file reads and how people look for them. Read-only types (SOA) are
  * shown but not offered for editing.
+ *
+ * Zones are created and deleted from here too. Deleting one takes every
+ * record with it, so it asks for the zone's name rather than for a click.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -11,16 +14,19 @@ import { useMemo, useState } from 'react'
 
 import { api } from '../../api/endpoints'
 import type { DnsRecord, DnsZone } from '../../api/types'
-import { Badge, ErrorMessage, Modal, Spinner } from '../../components/primitives'
+import { Badge, ErrorMessage, Field, Modal, Spinner } from '../../components/primitives'
 import { useI18n } from '../../i18n'
 import { RecordDialog } from './RecordDialog'
+import { ZoneDialog } from './ZoneDialog'
 
 interface DnsViewProps {
   zone: DnsZone | null
   onChanged: (message: string) => void
+  /** The zone to show next: a new one after creating, none after deleting. */
+  onSelectZone: (zone: DnsZone | null) => void
 }
 
-export function DnsView({ zone, onChanged }: DnsViewProps) {
+export function DnsView({ zone, onChanged, onSelectZone }: DnsViewProps) {
   const { t, tn } = useI18n()
   const queryClient = useQueryClient()
 
@@ -29,6 +35,9 @@ export function DnsView({ zone, onChanged }: DnsViewProps) {
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<DnsRecord | null>(null)
   const [error, setError] = useState<unknown>(null)
+  const [creatingZone, setCreatingZone] = useState(false)
+  const [deletingZone, setDeletingZone] = useState(false)
+  const [typedName, setTypedName] = useState('')
 
   const types = useQuery({
     queryKey: ['dns-record-types'],
@@ -63,6 +72,29 @@ export function DnsView({ zone, onChanged }: DnsViewProps) {
     onError: setError,
   })
 
+  const removeZone = useMutation({
+    mutationFn: () => api.deleteDnsZone(zone!.dn),
+    onSuccess: () => {
+      const name = zone!.name
+      setDeletingZone(false)
+      void queryClient.invalidateQueries({ queryKey: ['dns-zones'] })
+      onSelectZone(null)
+      onChanged(t('dns.zoneDeleted', { name }))
+    },
+  })
+
+  const zoneDialog = creatingZone && (
+    <ZoneDialog
+      onClose={() => setCreatingZone(false)}
+      onDone={(created) => {
+        setCreatingZone(false)
+        void queryClient.invalidateQueries({ queryKey: ['dns-zones'] })
+        onSelectZone(created)
+        onChanged(t('dns.zoneCreated', { name: created.name }))
+      }}
+    />
+  )
+
   const records = useMemo(() => {
     const all = listing.data?.records ?? []
     const needle = filter.trim().toLowerCase()
@@ -79,6 +111,10 @@ export function DnsView({ zone, onChanged }: DnsViewProps) {
       <div className="placeholder">
         <h2>{t('snapin.dns')}</h2>
         <p className="muted">{t('dns.pickZone')}</p>
+        <button type="button" className="button" onClick={() => setCreatingZone(true)}>
+          + {t('dns.newZone')}
+        </button>
+        {zoneDialog}
       </div>
     )
   }
@@ -93,6 +129,20 @@ export function DnsView({ zone, onChanged }: DnsViewProps) {
         <div className="pane__actions">
           <button type="button" className="button" onClick={() => setCreating(true)}>
             + {t('dns.newRecord')}
+          </button>
+          <button type="button" className="button" onClick={() => setCreatingZone(true)}>
+            + {t('dns.newZone')}
+          </button>
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              removeZone.reset()
+              setTypedName('')
+              setDeletingZone(true)
+            }}
+          >
+            {t('dns.deleteZone')}
           </button>
         </div>
       </div>
@@ -206,6 +256,42 @@ export function DnsView({ zone, onChanged }: DnsViewProps) {
             <p className="mono">
               {deleting.name} {deleting.type} {deleting.display}
             </p>
+          </div>
+        </Modal>
+      )}
+
+      {zoneDialog}
+
+      {deletingZone && (
+        <Modal
+          title={t('dialog.deleteTitle', { name: zone.name })}
+          onClose={() => setDeletingZone(false)}
+          footer={
+            <>
+              <button type="button" className="button" onClick={() => setDeletingZone(false)}>
+                {t('action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="button button--danger"
+                disabled={removeZone.isPending || typedName.trim().toLowerCase() !== zone.name.toLowerCase()}
+                onClick={() => removeZone.mutate()}
+              >
+                {t('dns.deleteZone')}
+              </button>
+            </>
+          }
+        >
+          <div className="form">
+            <ErrorMessage error={removeZone.error} />
+            <p>{t('dns.deleteZoneBody', { count: listing.data?.records.length ?? 0 })}</p>
+            <Field label={t('dns.deleteZoneConfirm', { name: zone.name })}>
+              <input
+                autoFocus
+                value={typedName}
+                onChange={(event) => setTypedName(event.target.value)}
+              />
+            </Field>
           </div>
         </Modal>
       )}

@@ -27,14 +27,17 @@ CONFIG = f"CN=Configuration,{BASE}"
 ADMIN = f"CN=Administrator,CN=Users,{BASE}"
 SITE = f"CN=Branch,CN=Sites,{CONFIG}"
 ZONES = f"CN=MicrosoftDNS,DC=DomainDnsZones,{BASE}"
-ZONE = f"DC=example.lan,{ZONES}"
+# Not the domain's own zone: that one is refused since zones can be deleted in the console.
+ZONE = f"DC=lab.test,{ZONES}"
 STAFF = f"OU=Staff,{BASE}"
 
 
 class Conn:
     """A directory of DN → object classes that records what is deleted."""
 
-    info = SimpleNamespace(base_dn=BASE, root_domain_dn=BASE, config_dn=CONFIG)
+    info = SimpleNamespace(
+        base_dn=BASE, root_domain_dn=BASE, config_dn=CONFIG, dns_domain="example.lan"
+    )
 
     def __init__(self, **objects: list[str]) -> None:
         self.objects = {dn.lower(): classes for dn, classes in objects.items()}

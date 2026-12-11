@@ -582,4 +582,25 @@ def delete_zone(conn: DirectoryConnection, zone_dn: str) -> None:
             code="system_zone",
             context={"zone": name},
         )
+    # The domain's own zone and its _msdcs zone are ordinary zones to the
+    # directory, and without them no client finds a domain controller. The
+    # console offers "delete zone" since 0.6.37; these are not what it is for.
+    if name.casefold() in _domain_zones(conn):
+        raise InvalidRequest(
+            "This zone holds the domain's own records and cannot be deleted here.",
+            code="domain_zone",
+            hint="Without it no client finds a domain controller.",
+            context={"zone": name},
+        )
     conn.delete(zone_dn, recursive=True)
+
+
+def _domain_zones(conn: DirectoryConnection) -> set[str]:
+    """The zones of this domain and of the forest root, with their ``_msdcs``."""
+    forest = ".".join(
+        part.partition("=")[2]
+        for part in (conn.info.root_domain_dn or "").split(",")
+        if part.strip().upper().startswith("DC=")
+    )
+    names = {name.casefold() for name in (conn.info.dns_domain, forest) if name}
+    return names | {f"_msdcs.{name}" for name in names}
