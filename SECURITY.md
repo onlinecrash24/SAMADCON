@@ -102,11 +102,15 @@ Read this before deciding whether something is a vulnerability.
   the answers and the JSON report, a sign-in name that left its worker
   behind until nobody could sign in, and DNS edit and delete landing on
   another node than the one shown -- and twenty smaller ones. Source only,
-  nothing executed. A re-check of the fixes before the release found six
-  of them incomplete and two new points in the fixes themselves; those are
-  corrected in the same release. What is fixed is in
-  [v0.6.37](https://github.com/onlinecrash24/SAMADCON/releases/tag/v0.6.37);
-  what is not is listed below, as accepted or as open.
+  nothing executed. The fixes are in
+  [v0.6.37](https://github.com/onlinecrash24/SAMADCON/releases/tag/v0.6.37).
+  A re-check before that release found six of them incomplete and two new
+  points in the fixes themselves, and v0.6.37 said those were corrected.
+  Not all were: a second re-check found one more way each for two of them
+  (`audit.csv` read strictly, the copy of a policy writing an unchecked
+  name), a fallback in a third, and three new points in the bounded table
+  of realms that v0.6.37 itself brought. Those are corrected in the release
+  after v0.6.37. What is not fixed is listed below, as accepted or as open.
 
 ## Known and accepted
 
@@ -134,12 +138,22 @@ From the December 2026 review, stated here rather than fixed:
   KDC of the realm it names, before the password is checked -- unless the
   operator configured that realm, whose KDCs stay the configured ones. A
   server profile that names no realm is covered from the first sign-in
-  through it, not before. The shipped stack sets `0`; the setting's own
-  default is on.
-- **The realms learned from sign-ins are bounded** (64, and 16 addresses
-  each). When the table is full, the realm named longest ago makes room; a
-  session still signed in to it finds its KDC through DNS or signs in
-  again. Configured realms are not counted and never dropped.
+  attempt through it, and after every restart again only from then on. The
+  shipped stack sets `0`; the setting's own default is on.
+- **The realms learned from sign-ins are bounded, and anyone who can reach
+  the sign-in form can fill the table.** A realm and an address the form
+  names are written into the shared `krb5.conf` before the password is
+  checked: 64 realms that were only named, 16 addresses each. When the
+  table is full, the realm named longest ago goes, with its
+  `[domain_realm]` lines; "named" means a sign-in attempt, not the use of a
+  session. The next attempt at that realm writes it again; what a session
+  signed in to it can still do until then is not measured.
+  A realm and an address a ticket was issued through are kept apart from
+  those (64 realms, 8 addresses each, the first ones to work) and make no
+  room for what was only named. A ticket is not proof of a domain
+  controller: whoever runs a KDC that the container can reach gets one
+  from it, and can have realms and addresses kept that way. Configured
+  realms are not counted and never dropped.
 - **A configured realm asks only its configured KDCs for a ticket.** If
   that domain controller is down and another one of the domain is typed as
   the server, the directory connection goes to the typed address and the
@@ -176,3 +190,28 @@ Reported in the same review, not changed and not yet decided:
   of object they are given.
 - Some request fields have no upper bound, and the caches for SIDs and for
   the rights catalogue are shared by all sessions of the process.
+- A group's members are read without range retrieval, so a very large
+  group may be shown incomplete without saying so.
+- A DNS name is checked for its length and for spaces, not for the length
+  of each label or for control characters; a record to replace or delete
+  that is described by no data matches the first of its type.
+- A typed server address is refused for spaces only; `@`, `%` and a NUL
+  byte pass that check. The checks before it reaches `krb5.conf` are
+  separate and stricter.
+- The table of session workers is not locked; two requests of one session
+  arriving together may each create a worker, and one is left behind.
+- The HTML report of a policy is sent to be shown in the browser, not as a
+  download. It carries a sandboxing policy, and its escaping covers `&`,
+  `<`, `>` and `"`, not `'`.
+- In the Markdown export an address without `//` (a bare e-mail address,
+  `mailto:`) is not kept from becoming a link.
+- Probing a server profile before sign-in names what the profile's domain
+  controller says about itself.
+- A computer account is taken for a member, and may be reset, when the
+  directory answers with neither its account flags nor its primary group.
+
+Suspected by the reviewer, not confirmed and not measured: a GPO link whose
+DN holds `\\,` read as an escaped comma; a realm named like a domain
+controller's host name giving a more specific `[domain_realm]` line; two
+valid names for one account (the domain's short name as realm, a UPN
+suffix) being counted separately by the sign-in brake.
