@@ -260,7 +260,10 @@ def parse(raw: bytes | None) -> AuditFile:
     """Read the file. A byte-order mark is tolerated, though GPMC writes none."""
     if not raw:
         return AuditFile(list(HEADER_EN), [])
-    text = raw.decode("utf-8-sig")
+    # Not strictly: a broken byte in a file anyone with write access to the
+    # policy's folder can leave there would otherwise end reading and
+    # writing the audit policy with an uncaught error (Rowie, A-4).
+    text = raw.decode("utf-8-sig", "replace")
     rows = [row for row in csv.reader(io.StringIO(text)) if row]
     if not rows:
         return AuditFile(list(HEADER_EN), [])
