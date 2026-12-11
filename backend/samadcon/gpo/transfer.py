@@ -60,6 +60,9 @@ def copy_gpo(conn: DirectoryConnection, dn: str, display_name: str) -> dict[str,
     exactly the decision the person making a copy still has to take.
     """
     source = container.get_gpo(conn, dn)
+    # Trimmed here, so that the name checked when creating is also the one
+    # written to GPT.INI below (Rowie, A-6).
+    display_name = (display_name or "").strip()
     created = container.create_gpo(conn, display_name)
 
     try:

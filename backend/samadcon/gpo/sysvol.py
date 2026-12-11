@@ -21,6 +21,7 @@ from typing import Any
 
 from samadcon.ad.connection import DirectoryConnection
 from samadcon.core.errors import InvalidRequest, SamadconError, translate
+from samadcon.gpo.lines import breaks_line
 
 logger = logging.getLogger(__name__)
 
@@ -855,6 +856,15 @@ def format_gpt_ini(version: int, display_name: str | None = None) -> bytes:
     predate anyone's patience for parser robustness.
     """
     lines = ["[General]", f"Version={version}"]
+    # Here, at the one place that writes the file, whatever a caller checked:
+    # a copy handed over a name other than the one it had checked, and a
+    # line break at its start became a second ``Version=`` (Rowie, A-6).
+    if display_name and breaks_line(display_name):
+        raise InvalidRequest(
+            "The name contains a line break.",
+            code="unsafe_gpo_name",
+            hint="Line breaks are not allowed in the name of a policy.",
+        )
     if display_name:
         lines.append(f"displayName={display_name}")
     return ("\r\n".join(lines) + "\r\n").encode("ascii", "replace")
