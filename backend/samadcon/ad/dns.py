@@ -534,6 +534,11 @@ def create_zone(
     message["objectClass"] = ldb.MessageElement(
         ["top", "dnsZone"], ldb.FLAG_MOD_ADD, "objectClass"
     )
+    # In the same add as the zone: packed before anything is written, so a
+    # zone is never left behind without them.
+    message["dNSProperty"] = ldb.MessageElement(
+        dnsrecords.encode_zone_properties(), ldb.FLAG_MOD_ADD, "dNSProperty"
+    )
     conn.add(message)
 
     primary = conn.info.dc_hostname or conn.info.dns_domain

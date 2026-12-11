@@ -443,6 +443,39 @@ def encode_soa(
     return ndr_pack(record)
 
 
+# What ``samba-tool dns zonecreate`` writes into ``dNSProperty`` of a new zone,
+# as (id, value) in its order. Read with ``ldbsearch --show-binary`` from a
+# zone it created on Samba 4.22.11 (zmb-ad, 2026-12-11). A zone the console
+# created without them was answered by Samba's DNS all the same; what a
+# Windows DNS server makes of a zone without them is not measured.
+ZONE_PROPERTIES: tuple[tuple[int, int], ...] = (
+    (0x01, 1),  # DSPROPERTY_ZONE_TYPE: primary
+    (0x02, 2),  # DSPROPERTY_ZONE_ALLOW_UPDATE: secure updates only
+    (0x08, 0),  # DSPROPERTY_ZONE_SECURE_TIME
+    (0x10, 168),  # DSPROPERTY_ZONE_NOREFRESH_INTERVAL, hours
+    (0x20, 168),  # DSPROPERTY_ZONE_REFRESH_INTERVAL, hours
+    (0x40, 0),  # DSPROPERTY_ZONE_AGING_STATE: off
+    (0x12, 0),  # DSPROPERTY_ZONE_AGING_ENABLED_TIME
+)
+
+
+def encode_zone_properties() -> list[bytes]:
+    """The ``dNSProperty`` values of a new zone, packed."""
+    from samba.dcerpc import dnsp
+    from samba.ndr import ndr_pack
+
+    packed = []
+    for ident, value in ZONE_PROPERTIES:
+        prop = dnsp.DnsProperty()
+        prop.version = 1
+        # Before the data: the binding picks the union member by the id the
+        # property has at that moment. The length is computed when packing.
+        prop.id = ident
+        prop.data = value
+        packed.append(ndr_pack(prop))
+    return packed
+
+
 # Fields holding a DNS name, which is case-insensitive and may carry a
 # trailing dot, and fields holding a number that may arrive as a string.
 _NAME_FIELDS = frozenset({"target", "exchange", "mname", "rname"})
