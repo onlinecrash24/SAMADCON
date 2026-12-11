@@ -399,6 +399,13 @@ def acquire_ticket(
             hint="Check the realm spelling and that the KDC is reachable.",
         )
 
+    if target.profile_id is None:
+        # Until here the realm and its address were what the form sent. Now
+        # a ticket was issued through them, and attempts that only name
+        # something no longer push them out of the shared file (Rowie, R-1,
+        # R-2).
+        configuration.confirm(target.realm, kdcs)
+
 
 def has_ticket(ccache: Path) -> bool | None:
     """Whether *ccache* holds a valid ticket.

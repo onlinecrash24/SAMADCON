@@ -76,6 +76,9 @@ class Krb5Configuration:
         self.default_ccache_dir = default_ccache_dir
         self._realms: dict[str, RealmEntry] = {}
         self._pinned: set[str] = set()
+        # Learned realms a ticket was issued in, each with the addresses it
+        # was issued through, the first ones first.
+        self._confirmed: dict[str, tuple[str, ...]] = {}
         self._default_realm: str | None = None
         self._lock = threading.Lock()
 
@@ -113,9 +116,9 @@ class Krb5Configuration:
                 # Keep KDCs we already knew: a second session may have reached
                 # the domain through a different address.
                 merged = tuple(dict.fromkeys((*existing.kdcs, *entry.kdcs)))
-                entry = RealmEntry(realm=realm, kdcs=merged[-self.MAX_KDCS :])
+                entry = RealmEntry(realm=realm, kdcs=self._bounded(realm, merged))
             else:
-                entry = RealmEntry(realm=realm, kdcs=entry.kdcs[-self.MAX_KDCS :])
+                entry = RealmEntry(realm=realm, kdcs=self._bounded(realm, entry.kdcs))
                 self._make_room()
 
             self._realms[realm] = entry
@@ -150,6 +153,72 @@ class Krb5Configuration:
 
         logger.info("krb5 realm pinned: %s (kdc=%s)", realm, ", ".join(entry.kdcs) or "via DNS")
 
+    def confirm(self, realm: str, kdcs: tuple[str, ...] | list[str] = ()) -> None:
+        """Record that a ticket was issued in *realm* through *kdcs*.
+
+        Everything else in the table of learned realms is what a sign-in form
+        sent, written before the password was checked. That alone let anyone
+        who can reach the form push a realm out of the table with sixty-four
+        made-up names (Rowie, R-1), and the real domain controller out of a
+        realm's KDC list with sixteen made-up addresses (R-2). What is
+        confirmed makes no room for what was only named:
+
+        * a confirmed realm is not dropped, and is not counted against the
+          bound on the named ones;
+        * a confirmed address stays, and stays first.
+
+        Both are bounded themselves, and what is past the bound stays "only
+        named": ``MAX_REALMS`` realms, and half of ``MAX_KDCS`` addresses per
+        realm — the other half is for an address not seen before, which has
+        to be in the file for the first sign-in through it. The first to be
+        confirmed are the ones kept, so that a later one cannot displace them.
+
+        A ticket is not proof of a domain controller: whoever runs a KDC the
+        container can reach gets one from it. It is proof of more than a
+        name in a form.
+        """
+        realm = _plain(realm.strip().upper(), "the realm")
+        if not realm:
+            return
+        named = tuple(dict.fromkeys(_plain(k, "the KDC") for k in kdcs if k))
+
+        with self._lock:
+            if realm in self._pinned:
+                return
+
+            known = self._confirmed.get(realm)
+            if known is None and len(self._confirmed) >= self.MAX_REALMS:
+                held = None  # past the bound: stays a realm that was only named
+            else:
+                known = known or ()
+                room = self.MAX_KDCS // 2 - len(known)
+                held = (*known, *[k for k in named if k not in known][: max(room, 0)])
+
+            existing = self._realms.get(realm)
+            if held is not None:
+                self._confirmed[realm] = held
+            elif existing is None:
+                self._make_room()
+            # Dropped while its ticket was being fetched: it comes back.
+            merged = tuple(dict.fromkeys((*(existing.kdcs if existing else ()), *named)))
+            entry = RealmEntry(realm=realm, kdcs=self._bounded(realm, merged))
+            if existing == entry:
+                return
+            self._realms[realm] = entry
+            if self._default_realm is None:
+                self._default_realm = realm
+            self._write()
+
+        logger.info("krb5 realm confirmed: %s (kdc=%s)", realm, ", ".join(entry.kdcs) or "via DNS")
+
+    def _bounded(self, realm: str, kdcs: tuple[str, ...]) -> tuple[str, ...]:
+        """*kdcs* cut to the bound: the confirmed ones first, then the newest."""
+        confirmed = self._confirmed.get(realm, ())
+        held = tuple(k for k in confirmed if k in kdcs)
+        rest = tuple(k for k in kdcs if k not in held)
+        room = self.MAX_KDCS - len(held)
+        return (*held, *rest[-room:])
+
     def pinned(self, realm: str) -> tuple[str, ...] | None:
         """The operator's KDCs for *realm*, or None if it is not the operator's."""
         realm = realm.strip().upper()
@@ -165,10 +234,14 @@ class Krb5Configuration:
         has signed in, so it is bounded (Rowie, A-5). The bound used to refuse
         the next realm — and sixty-four made-up names then closed the console
         to every domain not yet in the table, until the restart (N-1). Now the
-        oldest one learned from a sign-in goes. A session still signed in to
-        it falls back to finding its KDC through DNS.
+        oldest one goes that was only named: a realm a ticket was issued in
+        stays (R-1, see :meth:`confirm`).
         """
-        learned = [name for name in self._realms if name not in self._pinned]
+        learned = [
+            name
+            for name in self._realms
+            if name not in self._pinned and name not in self._confirmed
+        ]
         while len(learned) >= self.MAX_REALMS:
             gone = learned.pop(0)
             del self._realms[gone]
