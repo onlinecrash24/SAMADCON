@@ -48,7 +48,13 @@ class Conn:
         classes = self.objects.get(dn.lower())
         if classes is None:
             return None
-        return {"objectClass": [c.encode() for c in classes], "userAccountControl": [b"512"]}
+        # As a directory answers: with the object's name, read off its RDN.
+        name = dn.split(",", 1)[0].partition("=")[2]
+        return {
+            "objectClass": [c.encode() for c in classes],
+            "userAccountControl": [b"512"],
+            "name": [name.encode()],
+        }
 
     def exists(self, dn: str) -> bool:
         return dn.lower() in self.objects

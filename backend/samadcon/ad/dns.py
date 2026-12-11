@@ -579,7 +579,17 @@ def delete_zone(conn: DirectoryConnection, zone_dn: str) -> None:
     )
     # The name the directory gives, not the one in the request: a DN can spell
     # the same name with a hex escape (Rowie, A-15).
-    name = values.as_str(entry, "name") or values.name_from_dn(zone_dn)
+    name = values.as_str(entry, "name")
+    if not name:
+        # Not the name in the request instead: that is the spelling the two
+        # checks below must not depend on. An account that may delete a zone
+        # and not read its name is not one to delete it from here.
+        raise InvalidRequest(
+            "The directory did not give this zone's name.",
+            code="zone_name_unknown",
+            hint="Without it the zone cannot be told from one that must stay.",
+            context={"dn": zone_dn},
+        )
     # The directory compares names without regard to case, so this does too.
     if name.casefold() in {zone.casefold() for zone in SYSTEM_ZONES}:
         raise InvalidRequest(
