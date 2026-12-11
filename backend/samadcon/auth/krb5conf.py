@@ -97,6 +97,12 @@ class Krb5Configuration:
         )
 
         with self._lock:
+            if realm in self._pinned:
+                # The operator's, with exactly the KDCs it was pinned with.
+                # Whoever asked "is it pinned?" a moment before the pin still
+                # arrives here with a typed address (Rowie, R-3).
+                return
+
             existing = self._realms.get(realm)
             if existing is not None:
                 # Named again is in use: the last to make room (see below).
@@ -107,11 +113,7 @@ class Krb5Configuration:
                 # Keep KDCs we already knew: a second session may have reached
                 # the domain through a different address.
                 merged = tuple(dict.fromkeys((*existing.kdcs, *entry.kdcs)))
-                if realm in self._pinned:
-                    merged = merged[: self.MAX_KDCS]
-                else:
-                    merged = merged[-self.MAX_KDCS :]
-                entry = RealmEntry(realm=realm, kdcs=merged)
+                entry = RealmEntry(realm=realm, kdcs=merged[-self.MAX_KDCS :])
             else:
                 entry = RealmEntry(realm=realm, kdcs=entry.kdcs[-self.MAX_KDCS :])
                 self._make_room()
