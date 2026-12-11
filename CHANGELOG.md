@@ -14,6 +14,74 @@ release.
 
 ---
 
+## 0.6.37 — 2026-12-11
+
+The fixes from the second outside review, and DNS zones in the console.
+
+Security: Ronald Wiesinger - IT-Services (rowie.at) read 0.6.36, source
+only. Nothing critical or high; three medium findings and twenty smaller
+ones. A re-check of the fixes found six incomplete and two new points in
+the fixes themselves; those are corrected here too. Upgrading is advised.
+
+Medium:
+- A stored preference password (cpassword) no longer leaves the server,
+  neither in the answers nor in the JSON report (A-1).
+- A refused sign-in name no longer leaves its worker behind; enough of
+  them had kept everybody from signing in (A-11).
+- Editing or deleting a DNS record acts on the node the list showed, not
+  on another one with an equivalent name (A-13).
+
+Smaller, by subject:
+- Group policy: a link that borrows a policy's GUID is not shown as that
+  policy (A-2); names of unreadable policies are escaped (A-3); prepared
+  policy files no longer end the report or the tree, a UTF-8 file with a
+  broken byte included (A-4); script lines and policy names with a line
+  break are refused (A-6); a gPLink that is not fully understood is not
+  rewritten (A-7); a policy is bound to CN=Policies and its derived
+  folder (A-8); the HTML report is sandboxed (A-10).
+- Sign-in: failures count per account and address, with a brake across
+  addresses (A-12); the user name is matched in full and a realm is taken
+  only as a name (A-10, A-12); a typed address stays out of a configured
+  realm's KDCs, the table of learned realms is bounded and makes room
+  when full, and configured realms are pinned (A-5, N-1); the probe stays
+  with a profile's own hosts (A-14); a CSRF token with other than ASCII
+  is answered with 403 (A-9).
+- Directory: the delete routes for sites, zones and OUs and the computer
+  route take only their kind of object, and a system zone is known by the
+  name the directory gives it (A-15, A-21); an ACE's GUID fields take
+  only a GUID (A-16); an ACL with a conditional entry is not rewritten
+  (A-22); a domain controller's account is not reset (A-20).
+- Secrets: the attribute editor names a stored secret without showing it,
+  also in the answer to a change (A-19); the audit log redacts more
+  attribute names (A-18).
+- Smaller corrections to a hint, to certificates that cannot be parsed
+  and to the settings' types (A-23).
+
+Not changed: SECURITY.md lists what is accepted and what is still open,
+A-17 among the accepted. None of the attack paths was tried against a
+domain controller; the fixes are covered by unit tests.
+
+New: DNS zones in the console. A tester asked for it.
+- "+ Zone" creates a forward zone by name or a reverse zone from a
+  network (/8, /16, /24; no IPv6), replicated to the domain or the forest.
+- "Delete zone" asks for the zone's name. The domain's own zone, the
+  forest root's and their _msdcs zones are refused.
+- Measured on Samba 4.22.11: a new zone carries the same seven
+  dNSProperty values as one from samba-tool dns zonecreate, and Samba's
+  DNS answers for it at once. Its ACL is the class default, which differs
+  in wording from samba-tool's and not in who gets access. Not tried
+  against a Windows DNS server.
+
+The image is built anew and takes Debian's current packages with it,
+among them dbus 1.16.6-0+deb13u1 (DSA-6692-1: CVE-2026-143951 in libdbus,
+CVE-2026-143952 and CVE-2026-128885 in dbus-daemon, as Debian's tracker
+lists them). SAMADCON runs no dbus-daemon; the library is in the image.
+pip-audit and npm audit find no known vulnerabilities.
+
+Images: ghcr.io/onlinecrash24/samadcon:0.6.37, :0.6 and :latest.
+
+---
+
 ## 0.6.36 — 2026-12-06
 
 The security policy records the outside review.
