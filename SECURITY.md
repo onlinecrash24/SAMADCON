@@ -104,8 +104,9 @@ Read this before deciding whether something is a vulnerability.
   another node than the one shown -- and twenty smaller ones. Source only,
   nothing executed. A re-check of the fixes before the release found six
   of them incomplete and two new points in the fixes themselves; those are
-  corrected in the same release. What is fixed is in the release after
-  v0.6.36; what is not is listed below, as accepted or as open.
+  corrected in the same release. What is fixed is in
+  [v0.6.37](https://github.com/onlinecrash24/SAMADCON/releases/tag/v0.6.37);
+  what is not is listed below, as accepted or as open.
 
 ## Known and accepted
 
