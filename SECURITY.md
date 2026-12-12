@@ -109,8 +109,9 @@ Read this before deciding whether something is a vulnerability.
   Not all were: a second re-check found one more way each for two of them
   (`audit.csv` read strictly, the copy of a policy writing an unchecked
   name), a fallback in a third, and three new points in the bounded table
-  of realms that v0.6.37 itself brought. Those are corrected in the release
-  after v0.6.37. What is not fixed is listed below, as accepted or as open.
+  of realms that v0.6.37 itself brought. Those are corrected in
+  [v0.6.38](https://github.com/onlinecrash24/SAMADCON/releases/tag/v0.6.38).
+  What is not fixed is listed below, as accepted or as open.
 
 ## Known and accepted
 
