@@ -14,6 +14,54 @@ release.
 
 ---
 
+## 0.6.38 — 2026-12-12
+
+What the second re-check of the review found.
+
+Security: 0.6.37 said the points of the first re-check were corrected.
+Not all were. Ronald Wiesinger - IT-Services (rowie.at) read the fixes a
+second time, source only, and found one more way each for two of them, a
+fallback in a third, and three new points in the bounded table of realms
+that 0.6.37 itself brought. Nothing critical or high. Upgrading is
+advised.
+
+- Group policy: audit.csv with a broken byte or a byte order mark no
+  longer ends the report or the editor (A-4); the copy of a policy writes
+  the name that was checked, and GPT.INI refuses a name with a line
+  break where it is written (A-6).
+- Sign-in, the shared krb5.conf: a realm a ticket was issued in is no
+  longer dropped for sixty-four realms that were only named (R-1); the
+  addresses a ticket was issued through stay, and stay first, when
+  sixteen others are named for the realm (R-2); a sign-in attempt adds
+  nothing to a realm the operator configured (R-3).
+- DNS: a zone whose name the directory does not give is not deleted; the
+  name is no longer read off the DN that was asked for (A-15).
+
+What these do not close: whoever runs a KDC the container can reach gets
+a ticket from it, and with that a confirmed realm or address. A ticket
+is more than a name in a form and not proof of a domain controller. The
+bounds are 64 confirmed realms and 8 confirmed addresses per realm.
+
+SECURITY.md is corrected where it said too much: a profile without a
+realm is covered from the first sign-in attempt through it, and again
+only from then on after every restart; the table of realms can be filled
+by anyone who reaches the form. It lists more as open than before, among
+it group members without range retrieval, DNS name checks
+without label length, the HTML report served inline, and three
+suspicions that were not confirmed.
+
+Measured on the maintainer's instance against Samba 4.22.11: with a
+configured realm krb5.conf is as before, with its two KDCs; copying a
+policy, saving an audit policy and creating and deleting a zone work as
+before. None of the attack paths was tried against a domain controller;
+the fixes are covered by unit tests.
+
+pip-audit and npm audit find no known vulnerabilities.
+
+Images: ghcr.io/onlinecrash24/samadcon:0.6.38, :0.6 and :latest.
+
+---
+
 ## 0.6.37 — 2026-12-11
 
 The fixes from the second outside review, and DNS zones in the console.
