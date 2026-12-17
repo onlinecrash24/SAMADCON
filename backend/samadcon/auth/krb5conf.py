@@ -71,8 +71,8 @@ class Krb5Configuration:
         default_ccache_dir: Path | None = None,
     ) -> None:
         self.path = Path(path)
-        self.ticket_lifetime = ticket_lifetime
-        self.renew_lifetime = renew_lifetime
+        self.ticket_lifetime = _plain(ticket_lifetime, "the ticket lifetime")
+        self.renew_lifetime = _plain(renew_lifetime, "the renew lifetime")
         self.default_ccache_dir = default_ccache_dir
         self._realms: dict[str, RealmEntry] = {}
         self._pinned: set[str] = set()
@@ -344,6 +344,8 @@ def get_krb5_configuration() -> Krb5Configuration:
             settings = get_settings()
             _configuration = Krb5Configuration(
                 settings.krb5_config,
+                ticket_lifetime=settings.ticket_lifetime,
+                renew_lifetime=settings.renew_lifetime,
                 default_ccache_dir=settings.ccache_dir,
             )
             # A configured default realm should be usable from the first
