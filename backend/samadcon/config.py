@@ -30,6 +30,15 @@ LANGUAGES = ("de", "en")
 
 _HEADER_TOKEN = re.compile(r"[A-Za-z0-9-]{1,64}")
 
+# A Kerberos duration in the two plainest of the forms krb5 reads: seconds, or
+# days, hours, minutes and seconds in that order (10h, 7d, 1h30m). The value
+# goes into krb5.conf as written, so this is deliberately narrower than what
+# krb5 itself accepts — no spaces, no colons, nothing else.
+_KRB5_DURATION = re.compile(
+    r"[0-9]{1,9}"
+    r"|(?=[0-9])([0-9]{1,6}d)?([0-9]{1,6}h)?([0-9]{1,6}m)?([0-9]{1,9}s)?"
+)
+
 
 def _is_dn(text: str) -> bool:
     """Every component a type and a value, as ad/write_guard.py compares them."""
@@ -221,6 +230,11 @@ class Settings(BaseSettings):
     # --- Samba ------------------------------------------------------------
     smb_conf: Path = Path("/etc/samadcon/smb.conf")
     krb5_config: Path = Path("/etc/samadcon/krb5.conf")
+    # What every ticket is asked for, written into [libdefaults]. The
+    # application rewrites krb5.conf on first use, so these have to come from
+    # here; the entrypoint's copy only covers the time before that.
+    ticket_lifetime: str = Field(default="10h", description="Kerberos ticket lifetime, e.g. 10h")
+    renew_lifetime: str = Field(default="7d", description="How long a ticket may be renewed")
     samba_log_level: int = 0
 
     # --- Runtime ----------------------------------------------------------
@@ -323,6 +337,26 @@ class Settings(BaseSettings):
         # Order is meaningful and duplicates are not, so the first mention wins.
         seen: set[str] = set()
         return [name for name in value if not (name in seen or seen.add(name))]
+
+    @field_validator("ticket_lifetime", "renew_lifetime", mode="before")
+    @classmethod
+    def _krb5_duration(cls, value: object, info: ValidationInfo) -> object:
+        """Empty is the default, as compose leaves an unset variable; anything
+        else must be a plain duration. A newline here would start a new line in
+        krb5.conf — a [realms] block naming another KDC — so it stops the
+        start rather than reaching the file."""
+        field = info.field_name or ""
+        default = cls.model_fields[field].default
+        if value is None:
+            return default
+        text = str(value).strip()
+        if not text:
+            return default
+        if not _KRB5_DURATION.fullmatch(text):
+            raise ValueError(
+                f"SAMADCON_{field.upper()} must be a duration such as 10h, 7d, 1h30m or 3600."
+            )
+        return text
 
     @field_validator("log_level", mode="after")
     @classmethod
