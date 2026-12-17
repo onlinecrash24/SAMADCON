@@ -17,6 +17,7 @@ import { Badge, ErrorMessage, Modal, Spinner, useDateFormat } from '../../compon
 import { useI18n } from '../../i18n'
 import type { MessageKey } from '../../i18n/messages'
 import { CopyGpoDialog, DeleteGpoDialog } from './GpoDialogs'
+import { invalidateAll, staleAfterLinkChange, staleAfterPolicyChange } from './gpoQueries'
 import { ReportTab } from './ReportTab'
 import { WmiTab } from './WmiTab'
 import { AdmxTab } from './admx/AdmxTab'
@@ -57,9 +58,10 @@ export function GpoDetail({ gpo, onClose, onChanged, onDeleted }: GpoDetailProps
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [copying, setCopying] = useState(false)
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['gpo', gpo.dn] })
-  }
+  // The window reads this policy out of the list, so that is what a change
+  // has to refresh — it is where the new name and the switched halves come
+  // from.
+  const refresh = () => invalidateAll(queryClient, staleAfterPolicyChange())
 
   return (
     // No frame of its own any more. This is the content of a window now, and
@@ -128,13 +130,7 @@ export function GpoDetail({ gpo, onClose, onChanged, onDeleted }: GpoDetailProps
         )}
         {tab === 'settings' && <ReportTab gpo={gpo} />}
         {tab === 'links' && (
-          <LinksTab
-            gpo={gpo}
-            onChanged={(message) => {
-              refresh()
-              onChanged(message)
-            }}
-          />
+          <LinksTab gpo={gpo} onChanged={onChanged} />
         )}
         {tab === 'filtering' && <FilteringTab gpo={gpo} />}
         {tab === 'wmi' && <WmiTab gpo={gpo} onChanged={onChanged} />}
@@ -174,6 +170,7 @@ export function GpoDetail({ gpo, onClose, onChanged, onDeleted }: GpoDetailProps
           onClose={() => setCopying(false)}
           onDone={() => {
             setCopying(false)
+            refresh()
             onChanged(t('gpo.copied'))
           }}
         />
@@ -183,7 +180,10 @@ export function GpoDetail({ gpo, onClose, onChanged, onDeleted }: GpoDetailProps
         <DeleteGpoDialog
           gpo={gpo}
           onClose={() => setConfirmDelete(false)}
-          onDone={onDeleted}
+          onDone={() => {
+            refresh()
+            onDeleted()
+          }}
         />
       )}
     </div>
@@ -244,6 +244,7 @@ function GeneralTab({ gpo, onChanged }: { gpo: Gpo; onChanged: (message: string)
           <input
             type="checkbox"
             checked={gpo.machine_enabled}
+            disabled={save.isPending}
             onChange={(event) => save.mutate({ machine_enabled: event.target.checked })}
           />
           <span>{t('gpo.machineEnabled')}</span>
@@ -252,6 +253,7 @@ function GeneralTab({ gpo, onChanged }: { gpo: Gpo; onChanged: (message: string)
           <input
             type="checkbox"
             checked={gpo.user_enabled}
+            disabled={save.isPending}
             onChange={(event) => save.mutate({ user_enabled: event.target.checked })}
           />
           <span>{t('gpo.userEnabled')}</span>
@@ -286,9 +288,9 @@ function LinksTab({ gpo, onChanged }: { gpo: Gpo; onChanged: (message: string) =
     queryFn: () => api.gpoLocations(gpo.guid),
   })
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['gpo-locations', gpo.guid] })
-  }
+  // The tree shows the same links, and goes on showing the old ones unless
+  // it is told.
+  const refresh = () => invalidateAll(queryClient, staleAfterLinkChange(gpo.guid))
 
   const update = useMutation({
     mutationFn: ({ dn, changes }: { dn: string; changes: { enabled?: boolean; enforced?: boolean } }) =>
