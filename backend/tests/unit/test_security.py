@@ -348,3 +348,46 @@ def test_the_event_logs_come_before_the_registry_values():
 
     assert text.index("[Security Log]") < text.index("[Application Log]")
     assert text.index("[Application Log]") < text.index("[Registry Values]")
+
+
+# ---------------------------------------------------------------------------
+# Sections that are not key = value
+# ---------------------------------------------------------------------------
+
+# Services, registry keys and file system entries are one comma separated line
+# each, with no equals sign anywhere. GPMC never wrote these into the reference
+# files above, so this one is typed out by hand.
+CSV_SECTIONS = (
+    "[Service General Setting]\r\n"
+    '"Spooler",4,""\r\n'
+    '"RemoteRegistry",4,"D:AR(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)"\r\n'
+    "[Registry Keys]\r\n"
+    '"MACHINE\\SOFTWARE\\Contoso",2,"D:PAR(A;CI;KA;;;BA)"\r\n'
+    "[File Security]\r\n"
+    '"%SystemRoot%\\Temp",2,"D:PAR(A;OICI;FA;;;BA)"\r\n'
+)
+
+
+def test_lines_that_are_not_key_value_survive_a_change_elsewhere():
+    """Changing the password length must not empty the services, registry
+    keys and file system sections — they were simply dropped before."""
+    original = (
+        "[Unicode]\r\nUnicode=yes\r\n"
+        '[Version]\r\nsignature="$CHICAGO$"\r\nRevision=1\r\n'
+        "[System Access]\r\nMinimumPasswordLength = 8\r\n" + CSV_SECTIONS
+    )
+
+    raw = security.set_value(original, "System Access", "MinimumPasswordLength", "12")
+
+    assert raw.decode("utf-16") == original.replace(
+        "MinimumPasswordLength = 8", "MinimumPasswordLength = 12"
+    )
+
+
+def test_lines_that_are_not_key_value_stay_out_of_the_parsed_values():
+    """The editor reads key/value pairs; a service line is not one."""
+    parsed = security.parse("[System Access]\r\nMinimumPasswordLength = 8\r\n" + CSV_SECTIONS)
+
+    assert parsed["Service General Setting"] == {}
+    assert parsed["Registry Keys"] == {}
+    assert parsed["File Security"] == {}

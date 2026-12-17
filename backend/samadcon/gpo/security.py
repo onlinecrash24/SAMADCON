@@ -101,7 +101,21 @@ def parse(text: str) -> dict[str, dict[str, str]]:
     deciding that belongs to the caller that knows which section it is asking
     about.
     """
+    return _read(text)[0]
+
+
+def _read(text: str) -> tuple[dict[str, dict[str, str]], dict[str, list[str]]]:
+    """The key/value pairs per section, and the lines per section that are not.
+
+    ``[Service General Setting]``, ``[Registry Keys]`` and ``[File Security]``
+    hold one comma separated line per entry — ``"Spooler",4,""`` — with no
+    equals sign in it. SAMADCON does not edit those, but it rewrites the whole
+    file whenever it changes one setting, so they are carried along verbatim.
+    They are kept apart from the pairs because every reader of ``parse``
+    expects a key and a value, and a service line has neither.
+    """
     sections: dict[str, dict[str, str]] = {}
+    verbatim: dict[str, list[str]] = {}
     current = ""
 
     for line in text.splitlines():
@@ -112,20 +126,31 @@ def parse(text: str) -> dict[str, dict[str, str]]:
             current = stripped[1:-1].strip()
             sections.setdefault(current, {})
             continue
-        if not current or "=" not in stripped:
+        if not current:
+            continue
+        if "=" not in stripped:
+            verbatim.setdefault(current, []).append(stripped)
             continue
         key, _, value = stripped.partition("=")
         sections[current][key.strip()] = value.strip()
 
-    return sections
+    return sections, verbatim
 
 
-def render(sections: dict[str, dict[str, str]]) -> bytes:
+def render(
+    sections: dict[str, dict[str, str]],
+    verbatim: dict[str, list[str]] | None = None,
+) -> bytes:
     """Render ``GptTmpl.inf``, ready to be written to SYSVOL.
 
     ``[Unicode]`` and ``[Version]`` are supplied when missing: a file without
     them is not one the Windows editor will open.
+
+    ``verbatim`` holds the lines of a section that are not ``key = value``, as
+    ``_read`` found them. They are written back unchanged after the section's
+    pairs.
     """
+    verbatim = verbatim or {}
     complete = {**HEADER, **sections}
 
     ordered = [name for name in SECTION_ORDER if name in complete]
@@ -146,6 +171,7 @@ def render(sections: dict[str, dict[str, str]]) -> bytes:
                 # restricted group with no Memberof, and a trailing space
                 # would show up in every diff.
                 lines.append(f"{key} =")
+        lines.extend(verbatim.get(name, ()))
 
     text = "".join(f"{line}{NEWLINE}" for line in lines)
     return BOM + text.encode("utf-16-le")
@@ -193,7 +219,7 @@ def set_value(
             context={"value": value},
         )
 
-    sections = parse(text) if text else {}
+    sections, verbatim = _read(text) if text else ({}, {})
     entries = sections.setdefault(section, {})
 
     if value is None:
@@ -201,7 +227,7 @@ def set_value(
     else:
         entries[key] = value
 
-    return render(sections)
+    return render(sections, verbatim)
 
 
 # ---------------------------------------------------------------------------
