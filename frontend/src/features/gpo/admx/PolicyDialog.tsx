@@ -11,7 +11,7 @@
  * let them be edited otherwise would be showing something that is not there.
  */
 
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../../api/endpoints'
@@ -25,6 +25,7 @@ import type {
 import { ErrorMessage, Modal, Spinner } from '../../../components/primitives'
 import { useI18n } from '../../../i18n'
 import { admlLanguage } from './language'
+import { forgetPolicyStates, policyStateKey } from './policyState'
 
 interface PolicyDialogProps {
   gpo: Gpo
@@ -37,6 +38,7 @@ interface PolicyDialogProps {
 export function PolicyDialog({ gpo, policy, half, onClose, onSaved }: PolicyDialogProps) {
   const { t, language } = useI18n()
   const wanted = admlLanguage(language)
+  const queryClient = useQueryClient()
 
   const [state, setState] = useState<PolicyState>('not_configured')
   const [values, setValues] = useState<Record<string, unknown>>({})
@@ -49,7 +51,7 @@ export function PolicyDialog({ gpo, policy, half, onClose, onSaved }: PolicyDial
   })
 
   const current = useQuery({
-    queryKey: ['admx-state', gpo.dn, policy.id, half],
+    queryKey: policyStateKey(gpo.dn, policy.id, half),
     queryFn: () => api.admxState(gpo.dn, policy.id, half),
   })
 
@@ -95,8 +97,12 @@ export function PolicyDialog({ gpo, policy, half, onClose, onSaved }: PolicyDial
         values,
         expected_version: version,
       }),
-    onSuccess: (result) =>
-      onSaved(result.changed ? t('admx.saved') : t('admx.unchanged')),
+    onSuccess: (result) => {
+      // The save raised the GPO's version. A state cached from before would
+      // show the old setting on reopening and send the old version back.
+      void forgetPolicyStates(queryClient, gpo.dn)
+      onSaved(result.changed ? t('admx.saved') : t('admx.unchanged'))
+    },
     onError: setError,
   })
 
