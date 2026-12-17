@@ -249,13 +249,49 @@ def _readable(packed: list[bytes], dn: str) -> list[dict[str, Any]]:
     return decoded
 
 
-def _write_node_records(conn: DirectoryConnection, dn: str, packed: list[bytes]) -> None:
+def _write_node_records(
+    conn: DirectoryConnection, dn: str, packed: list[bytes], *, revive: bool = False
+) -> None:
+    """Replace the records of a node.
+
+    ``revive`` also marks the node as no longer tombstoned, in the same
+    change. Samba's DNS server skips every node with ``dNSTombstoned=TRUE``,
+    so records written to one without clearing the flag are never served.
+    """
     import ldb
 
     message = ldb.Message()
     message.dn = ldb.Dn(conn.samdb, dn)
     message["dnsRecord"] = ldb.MessageElement(packed, ldb.FLAG_MOD_REPLACE, "dnsRecord")
+    if revive:
+        message["dNSTombstoned"] = ldb.MessageElement(
+            "FALSE", ldb.FLAG_MOD_REPLACE, "dNSTombstoned"
+        )
     conn.modify(message)
+
+
+def _without_tombstones(entry: Any, packed: list[bytes]) -> tuple[list[bytes], bool]:
+    """The records of a node minus its tombstone, and whether it was tombstoned.
+
+    When the last record of a name is deleted, Samba keeps the node with a
+    single tombstone record (type 0) and ``dNSTombstoned=TRUE`` until it is
+    scavenged. A record added to such a node has to bring it back the way
+    Samba's own ``dns_common_replace()`` does: the tombstone record goes and
+    the flag is cleared. Values we cannot decode are kept, as everywhere else.
+    """
+    tombstoned = bool(values.as_bool(entry, "dNSTombstoned", False))
+    kept: list[bytes] = []
+    for raw in packed:
+        try:
+            decoded = dnsrecords.decode(raw)
+        except Exception:  # noqa: BLE001 — keep values we cannot read
+            kept.append(raw)
+            continue
+        if decoded["tombstone"]:
+            tombstoned = True
+            continue
+        kept.append(raw)
+    return kept, tombstoned
 
 
 def advance_zone_serial(conn: DirectoryConnection, zone_dn: str) -> int:
@@ -346,7 +382,11 @@ def create_record(
         message["dnsRecord"] = ldb.MessageElement([packed], ldb.FLAG_MOD_ADD, "dnsRecord")
         conn.add(message)
     else:
-        _write_node_records(conn, dn, [*existing, packed])
+        live, tombstoned = _without_tombstones(entry, existing)
+        if tombstoned:
+            _write_node_records(conn, dn, [*live, packed], revive=True)
+        else:
+            _write_node_records(conn, dn, [*existing, packed])
 
     return {
         "name": absolute_name(node, zone_name),
@@ -416,7 +456,13 @@ def update_record(
             hint="It may have been changed by someone else in the meantime.",
         )
 
-    _write_node_records(conn, dn, updated)
+    # A node an earlier version of SAMADCON appended a record to can still
+    # carry its tombstone; an edit brings it back like a new record would.
+    live, tombstoned = _without_tombstones(entry, updated)
+    if tombstoned:
+        _write_node_records(conn, dn, live, revive=True)
+    else:
+        _write_node_records(conn, dn, updated)
     return {
         "name": absolute_name(node, zone_name),
         "node": node,
