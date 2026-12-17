@@ -32,6 +32,7 @@ import { useI18n } from '../../i18n'
 import { TEMPLATES_NODE } from '../../state/consoleLocation'
 import { anchorOf, useContextMenu } from '../../components/ContextMenu'
 import { LinkPolicyDialog } from './LinkPolicyDialog'
+import { invalidateAll, staleAfterLinkChange } from './gpoQueries'
 import { isPolicyDrag, readPolicyDrag, type DraggedPolicy } from './policyDrag'
 
 interface GpoLinkTreeProps {
@@ -97,9 +98,10 @@ export function GpoLinkTree({
       link: ContainerLink
       change: { enabled?: boolean; enforced?: boolean }
     }) => api.updateGpoLink(container.dn, link.dn, change),
-    onSuccess: () => {
+    onSuccess: (_, { link }) => {
       setError(null)
-      void queryClient.invalidateQueries({ queryKey: ['gpo-link-map'] })
+      // The policy's own Links tab shows the same switches.
+      invalidateAll(queryClient, staleAfterLinkChange(link.guid))
       onChanged(t('gpo.linkSaved'))
     },
     onError: setError,
