@@ -14,6 +14,47 @@ release.
 
 ---
 
+## 0.6.39 — 2026-12-19
+
+Five fixes contributed by ichabot, and two that follow from them.
+
+No security fixes. Upgrading is advised where group policies written by
+Windows are edited: the first point below lost settings without a word.
+
+- Security settings: saving any setting rewrote GptTmpl.inf and dropped
+  every line that is not key = value, which is all of system services,
+  registry permissions and file permissions. Those lines are kept, and
+  an entry that carries an equals sign, in a path or a conditional ACE,
+  is kept as it is too.
+- DNS: a record added to a name that a dynamic update had deleted was
+  written but answered with NXDOMAIN, because the name stayed marked as
+  tombstoned. The mark is cleared in the same write.
+- Group policy window: the list and the link tree show a rename, a
+  disabled half and a changed link without a reload.
+- Administrative templates: a setting opened again after saving shows
+  what was saved, and saving it once more no longer reports a conflict.
+- Kerberos: SAMADCON_TICKET_LIFETIME and SAMADCON_RENEW_LIFETIME were
+  documented and had no effect once the first sign-in rewrote
+  krb5.conf. They are written now, checked as krb5 durations, and the
+  kinit fallback asks for the configured renew lifetime instead of 7d.
+
+Measured on the maintainer's instance against Samba 4.22.11: the DNS
+case before and after, with a name deleted through nsupdate;
+GptTmpl.inf with a service entry and a file entry with an equals sign,
+typed by hand, differs in the one changed line only; krb5.conf carries
+the configured lifetimes; the two window fixes by hand. Not measured:
+a GptTmpl.inf with such entries written by Windows, the kinit fallback
+(unit test only), and anything against a Windows domain controller.
+
+pip-audit and npm audit find no known vulnerabilities in what the image
+ships. npm audit reports one advisory for the development server of
+vite, GHSA-p4f5-76q4-ffq7; vite builds the frontend and is not in the
+image. It is not updated in this release.
+
+Images: ghcr.io/onlinecrash24/samadcon:0.6.39, :0.6 and :latest.
+
+---
+
 ## 0.6.38 — 2026-12-12
 
 What the second re-check of the review found.
