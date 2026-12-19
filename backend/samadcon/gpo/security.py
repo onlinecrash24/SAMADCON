@@ -92,6 +92,13 @@ SECTION_ORDER = (
 # and ``<group>__Memberof``, and both hold trustee lists.
 SID_LIST_SECTIONS = frozenset({"privilege rights", "group membership"})
 
+# Sections that hold one comma separated entry per line and no key = value
+# pairs at all: services, registry keys and file system entries. An equals
+# sign in such a line belongs to the entry — a path may carry one, and a
+# conditional ACE compares with "==" — so it must not be read as the end of
+# a key.
+LINE_SECTIONS = frozenset({"service general setting", "registry keys", "file security"})
+
 
 def parse(text: str) -> dict[str, dict[str, str]]:
     """Read the file into its sections, in the order they appear.
@@ -113,6 +120,10 @@ def _read(text: str) -> tuple[dict[str, dict[str, str]], dict[str, list[str]]]:
     file whenever it changes one setting, so they are carried along verbatim.
     They are kept apart from the pairs because every reader of ``parse``
     expects a key and a value, and a service line has neither.
+
+    In those three sections every line is carried along, with or without an
+    equals sign: split at one, the line would come back with spaces around
+    it, which is a different path or a broken security descriptor.
     """
     sections: dict[str, dict[str, str]] = {}
     verbatim: dict[str, list[str]] = {}
@@ -128,7 +139,7 @@ def _read(text: str) -> tuple[dict[str, dict[str, str]], dict[str, list[str]]]:
             continue
         if not current:
             continue
-        if "=" not in stripped:
+        if "=" not in stripped or current.lower() in LINE_SECTIONS:
             verbatim.setdefault(current, []).append(stripped)
             continue
         key, _, value = stripped.partition("=")
