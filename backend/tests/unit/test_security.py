@@ -391,3 +391,55 @@ def test_lines_that_are_not_key_value_stay_out_of_the_parsed_values():
     assert parsed["Service General Setting"] == {}
     assert parsed["Registry Keys"] == {}
     assert parsed["File Security"] == {}
+
+
+# An entry in one of these three sections may itself carry an equals sign: a
+# path with one in it, or a conditional ACE, which compares with "==". Such a
+# line is still one entry and not a key and a value.
+CSV_WITH_EQUALS = (
+    "[Service General Setting]\r\n"
+    '"Spooler",4,"D:AR(XA;;RP;;;AU;(@USER.Title=="PM"))"\r\n'
+    "[Registry Keys]\r\n"
+    '"MACHINE\\SOFTWARE\\Contoso\\a=b",2,"D:PAR(A;CI;KA;;;BA)"\r\n'
+    "[File Security]\r\n"
+    '"%SystemDrive%\\Data\\x=y",2,"D:PAR(A;OICI;FA;;;BA)"\r\n'
+)
+
+
+def test_an_entry_with_an_equals_sign_survives_a_change_elsewhere():
+    """Read as key = value, such a line came back with spaces around its first
+    equals sign: a different path, and a security descriptor Windows cannot
+    read."""
+    original = (
+        "[Unicode]\r\nUnicode=yes\r\n"
+        '[Version]\r\nsignature="$CHICAGO$"\r\nRevision=1\r\n'
+        "[System Access]\r\nMinimumPasswordLength = 8\r\n" + CSV_WITH_EQUALS
+    )
+
+    raw = security.set_value(original, "System Access", "MinimumPasswordLength", "12")
+
+    assert raw.decode("utf-16") == original.replace(
+        "MinimumPasswordLength = 8", "MinimumPasswordLength = 12"
+    )
+
+
+def test_an_entry_with_an_equals_sign_stays_out_of_the_parsed_values():
+    parsed = security.parse(CSV_WITH_EQUALS)
+
+    assert parsed["Service General Setting"] == {}
+    assert parsed["Registry Keys"] == {}
+    assert parsed["File Security"] == {}
+
+
+def test_the_order_of_the_entries_in_such_a_section_is_kept():
+    """Entries with and without an equals sign stay in the order they had."""
+    text = (
+        "[File Security]\r\n"
+        '"C:\\a=b",2,"D:PAR(A;OICI;FA;;;BA)"\r\n'
+        '"C:\\plain",2,"D:PAR(A;OICI;FA;;;BA)"\r\n'
+        '"C:\\c=d",2,"D:PAR(A;OICI;FA;;;BA)"\r\n'
+    )
+
+    raw = security.set_value(text, "System Access", "MinimumPasswordLength", "12")
+
+    assert raw.decode("utf-16").endswith(text)
