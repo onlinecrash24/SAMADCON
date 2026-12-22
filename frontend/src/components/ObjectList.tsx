@@ -35,6 +35,12 @@ interface ObjectListProps {
    * shell, which owns the dialogs and the writes.
    */
   onContext?: (object: DirectoryObject, at: { x: number; y: number }) => void
+  /**
+   * The read behind `entries` is still running or failed. An empty list is
+   * then no answer at all, and "no objects in this container" beside a
+   * spinner or an error message would be a false one.
+   */
+  noAnswer?: boolean
 }
 
 export function ObjectList({
@@ -50,6 +56,7 @@ export function ObjectList({
   onSelect,
   onOpen,
   onContext,
+  noAnswer = false,
 }: ObjectListProps) {
   const { t, tn } = useI18n()
   const typeLabel = useTypeLabel()
@@ -79,7 +86,7 @@ export function ObjectList({
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         />
-        <span className="list__count">{tn('list.count', visible.length)}</span>
+        {!noAnswer && <span className="list__count">{tn('list.count', visible.length)}</span>}
         {onColumnsChange && (
           <button type="button" className="link list__columns" onClick={() => setChoosing(true)}>
             {t('columns.button')}
@@ -125,7 +132,7 @@ export function ObjectList({
       )}
 
       {visible.length === 0 ? (
-        <p className="list__empty">{t('list.empty')}</p>
+        !noAnswer && <p className="list__empty">{t('list.empty')}</p>
       ) : (
         <table className="list__table">
           <thead>

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { api } from '../../../api/endpoints'
-import { Spinner, TextRow, useDateFormat, useTypeLabel } from '../../../components/primitives'
+import { ErrorMessage, Spinner, TextRow, useDateFormat, useTypeLabel } from '../../../components/primitives'
 import { useI18n } from '../../../i18n'
 import { useSheet } from './SheetContext'
 
@@ -56,6 +56,9 @@ export function ObjectTab() {
   })
   const protectedNow = base.deleteProtected ?? protection.data?.delete_protected ?? false
   const protectedDraft = draft.deleteProtected ?? protectedNow
+  // Unreadable is not unprotected. An unticked box would say the object can
+  // be deleted by accident, and ticking it would write over a state nobody saw.
+  const unreadable = base.deleteProtected === undefined && protection.isError
 
   return (
     <>
@@ -76,11 +79,12 @@ export function ObjectTab() {
         <input
           type="checkbox"
           checked={protectedDraft}
-          disabled={busy || (base.deleteProtected === undefined && protection.isLoading)}
+          disabled={busy || unreadable || (base.deleteProtected === undefined && protection.isLoading)}
           onChange={(event) => setDraft((d) => ({ ...d, deleteProtected: event.target.checked }))}
         />
         <span>{t('object.protect')}</span>
       </label>
+      {unreadable && <ErrorMessage error={protection.error} />}
     </>
   )
 }

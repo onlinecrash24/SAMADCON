@@ -128,6 +128,16 @@ export function GpoLinkTree({
     )
   }
 
+  // Drawn without the map, every container would look as if nothing were
+  // linked to it.
+  if (links.error) {
+    return (
+      <div className="tree__children">
+        <ErrorMessage error={links.error} />
+      </div>
+    )
+  }
+
   return (
     <div className="tree__children">
       {/* The tree has no other place to report a write that failed, and a
@@ -419,6 +429,11 @@ function ContainerNode({
           {children.isLoading && (
             <div style={{ paddingLeft: `${(depth + 1) * 14}px` }}>
               <Spinner label={t('status.loading')} />
+            </div>
+          )}
+          {children.error && (
+            <div style={{ paddingLeft: `${(depth + 1) * 14}px` }}>
+              <ErrorMessage error={children.error} />
             </div>
           )}
 
