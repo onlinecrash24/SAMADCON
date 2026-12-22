@@ -8,6 +8,7 @@ import { ErrorMessage } from '../../components/primitives'
 import { useI18n } from '../../i18n'
 import { ConfirmResetComputer } from './ConfirmResetComputer'
 import { CopyUserDialog } from './CopyUserDialog'
+import { invalidateAll, staleAfterObjectChange } from './directoryQueries'
 import { detailRowActions, type AccountFacts, type ActionId } from './objectActions'
 import { useDisableAccount } from './useDisableAccount'
 
@@ -43,12 +44,7 @@ export function ObjectCommands({
   >(null)
   const [error, setError] = useState<unknown>(null)
 
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['object-detail'] })
-    void queryClient.invalidateQueries({ queryKey: ['object'] })
-    void queryClient.invalidateQueries({ queryKey: ['children'] })
-    void queryClient.invalidateQueries({ queryKey: ['tree'] })
-  }
+  const invalidate = () => invalidateAll(queryClient, staleAfterObjectChange())
 
   const action = useMutation({
     mutationFn: async (task: () => Promise<string>) => task(),

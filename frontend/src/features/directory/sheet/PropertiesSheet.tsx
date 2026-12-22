@@ -15,6 +15,7 @@ import type { MessageKey } from '../../../i18n/messages'
 import { AttributeEditor } from '../AttributeEditor'
 import { adminRefusal, type AdminRefusal } from '../adminDisable'
 import { ConfirmAdminDisable } from '../ConfirmAdminDisable'
+import { invalidateAll, staleAfterObjectChange } from '../directoryQueries'
 import { ObjectCommands } from '../ObjectCommands'
 import { SecurityTab } from '../SecurityTab'
 import { AccountTab } from './AccountTab'
@@ -160,9 +161,7 @@ export function PropertiesSheet({
   const pending = countChanges(changes)
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['object-detail'] })
-    void queryClient.invalidateQueries({ queryKey: ['object'] })
-    void queryClient.invalidateQueries({ queryKey: ['children'] })
+    invalidateAll(queryClient, staleAfterObjectChange())
     void queryClient.invalidateQueries({ queryKey: ['members'] })
     void queryClient.invalidateQueries({ queryKey: ['memberOf'] })
     void queryClient.invalidateQueries({ queryKey: ['protection'] })

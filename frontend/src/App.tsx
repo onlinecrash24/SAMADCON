@@ -14,6 +14,11 @@ import { Splitter } from './components/Splitter'
 import { Taskbar, useWindowCounts, WindowLayer } from './components/WindowLayer'
 import { ConsoleTabs } from './features/console/ConsoleTabs'
 import {
+  invalidateAll,
+  staleAfterDirectoryChange,
+  staleAfterObjectChange,
+} from './features/directory/directoryQueries'
+import {
   NewComputerDialog,
   NewGroupDialog,
   NewOuDialog,
@@ -311,8 +316,7 @@ function Console() {
         void navigateTo(object.dn)
         return
       case 'refresh':
-        void queryClient.invalidateQueries({ queryKey: ['tree'] })
-        void queryClient.invalidateQueries({ queryKey: ['children'] })
+        invalidateAll(queryClient, staleAfterDirectoryChange())
         return
       case 'newUser':
       case 'newGroup':
@@ -385,8 +389,7 @@ function Console() {
 
   const onChanged = (message: string) => {
     setNotice(message)
-    void queryClient.invalidateQueries({ queryKey: ['children'] })
-    void queryClient.invalidateQueries({ queryKey: ['tree'] })
+    invalidateAll(queryClient, staleAfterDirectoryChange())
   }
 
   // An object is gone or has a new DN. The open container and the selection
@@ -403,9 +406,8 @@ function Console() {
   // query and kept showing "Aktiv" after the menu had disabled the account;
   // the detail pane's own commands refreshed it, the menu never did.
   const changedInPlace = (message: string) => {
-    void queryClient.invalidateQueries({ queryKey: ['object-detail'] })
-    void queryClient.invalidateQueries({ queryKey: ['object'] })
-    onChanged(message)
+    setNotice(message)
+    invalidateAll(queryClient, staleAfterObjectChange())
   }
 
   // Three shapes rather than one boolean modifier. The old one only ever
