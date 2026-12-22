@@ -15,6 +15,7 @@ from samadcon.gpo.admx.model import Element, EnumItem, Policy, Value, ValueItem
 from samadcon.gpo.admx.resolver import Entry, claims, entries_for, plan, state_of
 
 KEY = "Software\\Policies\\Example"
+LIST_KEY = KEY + "\\List"
 
 
 def make_policy(**overrides) -> Policy:
@@ -436,6 +437,20 @@ def test_a_list_reads_back_in_order():
     assert state_of(policy, stored)["values"]["L"] == ["a", "b", "j"]
 
 
+def test_an_explicit_list_does_not_show_gpmcs_marker_as_a_row():
+    """GPMC writes "**delvals." in front of the list; it is not a name/value pair."""
+    policy = make_policy(
+        value_name=None,
+        elements=(Element(id="L", kind="list", key=LIST_KEY, explicit_value=True),),
+    )
+    stored = current(
+        (LIST_KEY, "**delvals.", registry_pol.REG_SZ, " "),
+        (LIST_KEY, "a", registry_pol.REG_SZ, "b"),
+    )
+
+    assert state_of(policy, stored)["values"] == {"L": {"a": "b"}}
+
+
 def test_a_policy_that_is_only_elements_reads_as_enabled_when_they_are_there():
     policy = make_policy(
         value_name=None, elements=(Element(id="T", kind="text", value_name="T"),)
@@ -516,6 +531,43 @@ def test_a_value_another_policy_owns_is_left_alone():
     result = plan(policy, stored, entries_for(policy, "not_configured"))
 
     assert [entry.value_name for entry in result.remove] == ["Enabled"]
+
+
+@pytest.mark.parametrize("state", ["not_configured", "disabled"])
+def test_switching_a_list_off_removes_gpmcs_marker(state):
+    """Left behind, "**delvals." keeps wiping the key on every client."""
+    policy = make_policy(
+        elements=(Element(id="L", kind="list", key=LIST_KEY, value_prefix=""),),
+    )
+    stored = current(
+        (KEY, "Enabled", registry_pol.REG_DWORD, 1),
+        (LIST_KEY, "**delvals.", registry_pol.REG_SZ, " "),
+        (LIST_KEY, "1", registry_pol.REG_SZ, "a"),
+    )
+
+    result = plan(policy, stored, entries_for(policy, state))
+
+    assert sorted((entry.key, entry.value_name) for entry in result.remove) == sorted(
+        [(LIST_KEY, "**delvals."), (LIST_KEY, "1")]
+        + ([(KEY, "Enabled")] if state == "not_configured" else [])
+    )
+
+
+def test_a_list_that_stays_enabled_keeps_gpmcs_marker():
+    """The marker is what makes the list replace the client's values; keep it."""
+    policy = make_policy(
+        elements=(Element(id="L", kind="list", key=LIST_KEY, value_prefix=""),),
+    )
+    stored = current(
+        (KEY, "Enabled", registry_pol.REG_DWORD, 1),
+        (LIST_KEY, "**delvals.", registry_pol.REG_SZ, " "),
+        (LIST_KEY, "1", registry_pol.REG_SZ, "a"),
+    )
+
+    result = plan(policy, stored, entries_for(policy, "enabled", {"L": ["a", "b"]}))
+
+    assert result.remove == []
+    assert [(entry.value_name, entry.data) for entry in result.set] == [("2", "b")]
 
 
 def test_an_unchanged_value_is_not_written_again():
