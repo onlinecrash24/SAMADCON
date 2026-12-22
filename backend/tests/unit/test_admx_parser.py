@@ -456,6 +456,21 @@ def test_a_list_carries_its_own_key_and_prefix(catalogue: Catalogue):
     assert exclusions.explicit_value is False
 
 
+def test_a_long_value_and_an_expandable_list_keep_their_types():
+    """<longDecimal> is a QWORD and <list expandable> an EXPAND_SZ; both were lost."""
+    raw = SAMPLE_ADMX.replace(
+        b'<enabledValue><decimal value="1" /></enabledValue>',
+        b'<enabledValue><longDecimal value="5000000000" /></enabledValue>',
+    ).replace(b'additive="true" />', b'additive="true" expandable="true" />')
+    loaded = Catalogue(language="en-US")
+    parser.parse_admx(WINDOWS_ADMX, parser.parse_adml(WINDOWS_ADML), loaded, source="w.admx")
+    parser.parse_admx(raw, parser.parse_adml(SAMPLE_ADML), loaded, source="sample.admx")
+    auto = policy(loaded, "AutoUpdate")
+
+    assert (auto.enabled_value.kind, auto.enabled_value.data) == ("longDecimal", 5_000_000_000)
+    assert auto.element("Exclusions").expandable is True
+
+
 def test_a_text_element_carries_its_limit(catalogue: Catalogue):
     assert policy(catalogue, "AutoUpdate").element("Server").max_length == 255
 

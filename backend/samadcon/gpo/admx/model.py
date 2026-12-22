@@ -32,7 +32,10 @@ class Value:
     is removed rather than set, which is how most policies express "off".
     """
 
-    kind: Literal["decimal", "string", "delete"]
+    # "longDecimal" is a number written as REG_QWORD rather than REG_DWORD;
+    # it has to stay distinct from "decimal" or the type is lost on the way
+    # to the registry.
+    kind: Literal["decimal", "longDecimal", "string", "delete"]
     data: int | str | None = None
 
     @property
@@ -76,6 +79,8 @@ class Element:
 
     # text
     max_length: int | None = None
+    # text and list: whether the data is written as REG_EXPAND_SZ, so that
+    # the client expands variables such as %USERPROFILE% when it reads it.
     expandable: bool = False
 
     # boolean

@@ -497,7 +497,7 @@ def _value_of(container: Any) -> Value | None:
         if kind == "decimal":
             return Value("decimal", _int(child.get("value")) or 0)
         if kind == "longDecimal":
-            return Value("decimal", _int(child.get("value")) or 0)
+            return Value("longDecimal", _int(child.get("value")) or 0)
         if kind == "string":
             return Value("string", "".join(child.itertext()).strip())
         if kind == "delete":
@@ -612,6 +612,7 @@ def _parse_elements(policy: Any, strings: Strings) -> tuple[Element, ...]:
                     value_prefix=child.get("valuePrefix"),
                     additive=_bool(child.get("additive")),
                     explicit_value=_bool(child.get("explicitValue")),
+                    expandable=_bool(child.get("expandable")),
                 )
             )
 
