@@ -337,8 +337,22 @@ def write(
 
     if current is not None and updated == BOM + current.encode("utf-16-le"):
         # Saying so beats advancing the version and making every client in the
-        # domain re-read a policy that did not change.
-        return {"dn": dn, "changed": False, "version": gpo["version"]}
+        # domain re-read a policy that did not change — unless the file is from
+        # an earlier save that failed before the registration or the version.
+        registered = cse.register(
+            conn,
+            dn,
+            half,
+            cse.SCRIPTS_CSE,
+            cse.SCRIPTS_TOOL,
+            present=_any_scripts(conn, dn, half),
+        )
+        after = container.complete_save(
+            conn, dn, gpo, half=half, registration_changed=registered is not None
+        )
+        if after is None:
+            return {"dn": dn, "changed": False, "version": gpo["version"]}
+        return {"dn": dn, "changed": True, "version": after["version"], "written": len(entries)}
 
     share = sysvol.sysvol_for(conn)
     base = sysvol.policy_folder(share, gpo)

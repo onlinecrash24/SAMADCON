@@ -390,7 +390,15 @@ def write(
     current = _read_file(conn, gpo)
     updated = render(apply(parse(current), changes))
     if current is not None and updated == current:
-        return {"dn": dn, "changed": False, "version": gpo["version"]}
+        # The file may be from an earlier save that failed before the
+        # extension was registered or the version advanced.
+        registered = cse.register(conn, dn, "Machine", cse.AUDIT_CSE, cse.AUDIT_TOOL)
+        after = container.complete_save(
+            conn, dn, gpo, half="Machine", registration_changed=registered is not None
+        )
+        if after is None:
+            return {"dn": dn, "changed": False, "version": gpo["version"]}
+        return {"dn": dn, "changed": True, "version": after["version"]}
 
     share = sysvol.sysvol_for(conn)
     base = sysvol.policy_folder(share, gpo)

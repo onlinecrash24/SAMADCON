@@ -565,6 +565,40 @@ def bump_version(
     return get_gpo(conn, dn)
 
 
+def complete_save(
+    conn: DirectoryConnection,
+    dn: str,
+    gpo: dict[str, Any],
+    *,
+    half: str,
+    registration_changed: bool,
+) -> dict[str, Any] | None:
+    """Finish what an earlier save of an unchanged file may have left undone.
+
+    An editor writes its file, then registers its extension, then advances the
+    version, and nothing rolls the file back when one of the later steps
+    fails. Saving again finds the file already as wanted, and returning
+    "unchanged" there left the setting where no client would ever fetch it.
+
+    So the caller reconciles the registration first and says whether that
+    changed anything; a newly listed extension is only seen by clients once
+    the version moves too. The version is also advanced when ``GPT.INI`` and
+    ``versionNumber`` disagree, which is what a save that failed half way
+    through the increment leaves behind. Returns the GPO after advancing it,
+    or None when there was nothing left to do.
+
+    A save that failed before either number moved, with the registration
+    already in place, leaves nothing behind to tell it from a save that never
+    changed anything; that case is not detected here.
+    """
+    if not registration_changed and "version_mismatch" not in status(conn, gpo)["problems"]:
+        return None
+    logger.info("completing an earlier save of %s", gpo.get("display_name") or dn)
+    return bump_version(
+        conn, dn, machine_changed=half == "Machine", user_changed=half == "User"
+    )
+
+
 def delete_gpo(conn: DirectoryConnection, dn: str, *, force: bool = False) -> dict[str, Any]:
     """Delete a GPO in both halves.
 

@@ -358,7 +358,22 @@ def write(
 
     updated = set_target(current, guid, sid, path)
     if current is not None and updated == BOM + current.encode("utf-16-le"):
-        return {"dn": dn, "changed": False, "version": gpo["version"]}
+        # The file may be from an earlier save that failed before the
+        # extension was registered or the version advanced.
+        registered = cse.register(
+            conn,
+            dn,
+            "User",
+            cse.REDIRECTION_CSE,
+            cse.REDIRECTION_TOOL,
+            present=bool(parse(current)["folders"]),
+        )
+        after = container.complete_save(
+            conn, dn, gpo, half="User", registration_changed=registered is not None
+        )
+        if after is None:
+            return {"dn": dn, "changed": False, "version": gpo["version"]}
+        return {"dn": dn, "changed": True, "version": after["version"]}
 
     target = resolved or sysvol.join(base, FDEPLOY_PATH)
     share.makedirs(target.rsplit("\\", 1)[0])

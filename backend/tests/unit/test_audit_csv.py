@@ -207,6 +207,13 @@ class Sysvol:
     def write(self, path: str, data: bytes) -> None:
         self.written.append((path, data))
 
+    def exists(self, path: str) -> bool:
+        return True
+
+    def read_text(self, path: str) -> str:
+        # GPT.INI, agreeing with the directory's version 7.
+        return "[General]\r\nVersion=7\r\n"
+
 
 @pytest.fixture
 def gpo(monkeypatch):
@@ -249,7 +256,10 @@ def test_nothing_changed_writes_nothing(gpo):
     result = audit_csv.write(object(), "CN={X}", {LOGON: 3})
 
     assert result["changed"] is False
-    assert share.written == [] and calls["registered"] == [] and calls["bumped"] == []
+    assert share.written == [] and calls["bumped"] == []
+    # The registration is checked, in case an earlier save failed before it;
+    # the fake answers "already registered", so nothing more happens.
+    assert calls["registered"] == [("Machine", cse.AUDIT_CSE, cse.AUDIT_TOOL)]
 
 
 def test_a_stale_form_is_refused(gpo):

@@ -113,7 +113,19 @@ def write(
 
     rendered = xmlfile.render(preference, prepared)
     if current == rendered:
-        return {"dn": dn, "changed": False, "version": gpo["version"], "written": len(prepared)}
+        # The file may be from an earlier save that failed before the
+        # extension was registered or the version advanced.
+        registered = cse.register_pairs(conn, dn, half, preference.pairs, present=True)
+        after = container.complete_save(
+            conn, dn, gpo, half=half, registration_changed=registered is not None
+        )
+        version = gpo["version"] if after is None else after["version"]
+        return {
+            "dn": dn,
+            "changed": after is not None,
+            "version": version,
+            "written": len(prepared),
+        }
 
     target = resolved or sysvol.join(base, relative)
     share.makedirs(target.rsplit("\\", 1)[0])
@@ -148,7 +160,14 @@ def _clear(
     client in scope fetch the policy on every refresh and find nothing in it.
     """
     if resolved is None:
-        return {"dn": dn, "changed": False, "version": gpo["version"], "written": 0}
+        # Already gone — possibly by an earlier attempt that failed before
+        # the extension was unregistered or the version advanced.
+        registered = cse.register_pairs(conn, dn, half, preference.pairs, present=False)
+        after = container.complete_save(
+            conn, dn, gpo, half=half, registration_changed=registered is not None
+        )
+        version = gpo["version"] if after is None else after["version"]
+        return {"dn": dn, "changed": after is not None, "version": version, "written": 0}
 
     share.unlink(resolved)
     cse.register_pairs(conn, dn, half, preference.pairs, present=False)
