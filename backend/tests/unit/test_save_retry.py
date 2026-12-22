@@ -18,8 +18,8 @@ import pytest
 from samadcon.core.errors import UpstreamUnavailable
 from samadcon.gpo import audit_csv, container, cse, folders, registry_pol, scripts, security, sysvol
 from samadcon.gpo.admx import writer
-from samadcon.gpo.preferences import store
 from samadcon.gpo.admx.model import Policy
+from samadcon.gpo.preferences import store
 
 REALM = "example.lan"
 GUID = "{0C1D2E3F-4A5B-4C6D-8E7F-9A0B1C2D3E4F}"
