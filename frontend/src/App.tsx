@@ -603,6 +603,7 @@ function Console() {
 
           <ObjectList
             entries={entries}
+            noAnswer={active.isLoading || Boolean(active.error)}
             truncated={activeSearch ? search.data?.truncated : children.data?.truncated}
             columns={listColumns}
             onColumnsChange={(next) => {

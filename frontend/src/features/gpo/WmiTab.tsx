@@ -50,7 +50,11 @@ export function WmiTab({ gpo, onChanged }: { gpo: Gpo; onChanged: (message: stri
       <ErrorMessage error={error} onDismiss={() => setError(null)} />
       <p className="muted small">{t('gpo.wmiHint')}</p>
 
-      {filters.length === 0 && !current ? (
+      {available.error ? (
+        // Without the list there is nothing to pick from, and "there are no
+        // WMI filters in this domain" would be a claim about the domain.
+        <ErrorMessage error={available.error} />
+      ) : filters.length === 0 && !current ? (
         <p className="muted">{t('gpo.noWmiFilters')}</p>
       ) : (
         <label className="field">

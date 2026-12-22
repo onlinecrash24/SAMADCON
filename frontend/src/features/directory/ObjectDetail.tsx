@@ -322,7 +322,12 @@ function ComputerSection({ computer }: { computer: ComputerDetail }) {
       <TextRow label={t('user.lastLogon')} value={formatDate(computer.status.last_logon)} />
 
       <h3>{t('computer.laps')}</h3>
-      {laps.data?.available ? (
+      {/* A failed read is not "no password": the same split as BitlockerKeys. */}
+      {laps.isPending ? (
+        <Spinner />
+      ) : laps.error ? (
+        <ErrorMessage error={laps.error} />
+      ) : laps.data.available ? (
         <>
           <TextRow label={t('user.passwordExpires')} value={formatDate(laps.data.expires_at ?? null)} />
           {password ? (

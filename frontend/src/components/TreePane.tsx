@@ -9,7 +9,7 @@ import { snapinLabel, type SnapinId } from '../features/console/snapins'
 import { GpoLinkTree } from '../features/gpo/GpoLinkTree'
 import { useI18n } from '../i18n'
 import { anchorOf } from './ContextMenu'
-import { Chevron, Icon, Spinner } from './primitives'
+import { Chevron, ErrorMessage, Icon, Spinner } from './primitives'
 
 interface TreePaneProps {
   rootDn: string
@@ -171,6 +171,16 @@ function ZoneList({
     )
   }
 
+  // Otherwise a failed read is an empty pane, which reads as a domain without
+  // zones.
+  if (zones.error) {
+    return (
+      <div className="tree__children">
+        <ErrorMessage error={zones.error} />
+      </div>
+    )
+  }
+
   return (
     <div className="tree__children">
       {zones.data?.zones.map((zone) => (
@@ -243,9 +253,10 @@ function TreeNodeRow({
 
   // The server tells us whether there is anything below. Once expanded, what
   // actually arrived is the better answer — a container emptied by someone
-  // else should lose its expander without a reload.
+  // else should lose its expander without a reload. A read that failed is no
+  // answer: the expander stays, so closing and opening the branch asks again.
   const expandable = open
-    ? (children.data?.nodes.length ?? 0) > 0 || children.isLoading
+    ? (children.data?.nodes.length ?? 0) > 0 || children.isLoading || children.isError
     : node.has_children !== false
 
   const selected = selectedDn === node.dn
@@ -305,6 +316,11 @@ function TreeNodeRow({
           {children.isLoading && (
             <div style={{ paddingLeft: `${(depth + 1) * 14 + 22}px` }}>
               <Spinner label={t('status.loading')} />
+            </div>
+          )}
+          {children.error && (
+            <div style={{ paddingLeft: `${(depth + 1) * 14 + 22}px` }}>
+              <ErrorMessage error={children.error} />
             </div>
           )}
           {children.data?.nodes.map((child) => (

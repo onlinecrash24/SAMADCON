@@ -99,6 +99,10 @@ export function GpoView({ containerDn, onChanged, onOpenPolicy }: GpoViewProps) 
 
   if (listing.isLoading) return <Spinner label={t('status.loading')} />
   if (listing.error) return <ErrorMessage error={listing.error} />
+  // With a container picked the rows come from the link map. Without it the
+  // list would read "0 linked", a statement about the container.
+  if (containerDn && linkMap.isLoading) return <Spinner label={t('status.loading')} />
+  if (containerDn && linkMap.error) return <ErrorMessage error={linkMap.error} />
 
   const all = listing.data?.gpos ?? []
 
