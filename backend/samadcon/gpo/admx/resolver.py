@@ -109,6 +109,10 @@ def _entry_for(key: str, value_name: str, value: Value) -> Entry:
         return Entry(
             key=key, value_name=value_name, type=registry_pol.REG_DWORD, data=int(value.data or 0)
         )
+    if value.kind == "longDecimal":
+        return Entry(
+            key=key, value_name=value_name, type=registry_pol.REG_QWORD, data=int(value.data or 0)
+        )
     return Entry(
         key=key, value_name=value_name, type=registry_pol.REG_SZ, data=str(value.data or "")
     )
@@ -286,15 +290,14 @@ def _list_element_entries(element: Element, key: str, value: Any) -> list[Entry]
     if not value:
         return []
 
+    kind = registry_pol.REG_EXPAND_SZ if element.expandable else registry_pol.REG_SZ
     entries: list[Entry] = []
     if element.explicit_value:
         pairs = value.items() if isinstance(value, dict) else value
         for name, data in pairs:
             if not str(name).strip():
                 continue
-            entries.append(
-                Entry(key=key, value_name=str(name), type=registry_pol.REG_SZ, data=str(data))
-            )
+            entries.append(Entry(key=key, value_name=str(name), type=kind, data=str(data)))
         return entries
 
     prefix = element.value_prefix or ""
@@ -303,7 +306,7 @@ def _list_element_entries(element: Element, key: str, value: Any) -> list[Entry]
             Entry(
                 key=key,
                 value_name=f"{prefix}{position}",
-                type=registry_pol.REG_SZ,
+                type=kind,
                 data=str(item),
             )
         )
@@ -483,7 +486,7 @@ def _matches(entry: dict[str, Any], value: Value) -> bool:
     if value.is_delete:
         # A deletion is not expressed by this entry but by a marker beside it.
         return False
-    if value.kind == "decimal":
+    if value.kind in ("decimal", "longDecimal"):
         return entry.get("data") == int(value.data or 0)
     return str(entry.get("data", "")) == str(value.data or "")
 

@@ -157,6 +157,31 @@ def test_a_long_number_is_written_as_a_qword():
     assert entries_for(policy, "enabled", {"N": 7})[1].type == registry_pol.REG_QWORD
 
 
+def test_a_long_value_from_the_template_is_written_as_a_qword():
+    """<longDecimal> in an enabledValue is a REG_QWORD; a DWORD cannot hold it."""
+    policy = make_policy(
+        enabled_value=Value("longDecimal", 5_000_000_000),
+        disabled_value=Value("longDecimal", 0),
+    )
+
+    assert entries_for(policy, "enabled") == [
+        Entry(KEY, "Enabled", registry_pol.REG_QWORD, 5_000_000_000)
+    ]
+    assert entries_for(policy, "disabled")[0].type == registry_pol.REG_QWORD
+
+
+def test_a_qword_written_by_gpmc_is_left_as_it_is():
+    """Saving the same state again must not turn GPMC's QWORD into a DWORD."""
+    policy = make_policy(
+        enabled_value=Value("longDecimal", 5_000_000_000),
+        disabled_value=Value("longDecimal", 0),
+    )
+    stored = current((KEY, "Enabled", registry_pol.REG_QWORD, 5_000_000_000))
+
+    assert state_of(policy, stored)["state"] == "enabled"
+    assert plan(policy, stored, entries_for(policy, "enabled")).empty is True
+
+
 def test_a_number_outside_its_range_is_refused():
     policy = make_policy(
         elements=(Element(id="N", kind="decimal", value_name="N", min_value=1, max_value=24),)
@@ -310,6 +335,25 @@ def test_a_list_with_explicit_values_writes_the_names_it_is_given():
 
     written = entries_for(policy, "enabled", {"L": {"Name": "Data"}})
     assert [(entry.value_name, entry.data) for entry in written] == [("Name", "Data")]
+
+
+def test_an_expandable_list_writes_expandable_strings():
+    """<list expandable="true">: %USERPROFILE% has to reach the client unexpanded."""
+    numbered = make_policy(
+        value_name=None,
+        elements=(Element(id="L", kind="list", value_prefix="Ex", expandable=True),),
+    )
+    explicit = make_policy(
+        value_name=None,
+        elements=(
+            Element(id="L", kind="list", key="Other\\Key", explicit_value=True, expandable=True),
+        ),
+    )
+
+    written = entries_for(numbered, "enabled", {"L": ["%USERPROFILE%\\x"]})
+    written += entries_for(explicit, "enabled", {"L": {"Name": "%ProgramFiles%"}})
+
+    assert [entry.type for entry in written] == [registry_pol.REG_EXPAND_SZ] * 2
 
 
 def test_an_empty_list_writes_nothing():
