@@ -30,8 +30,8 @@ from __future__ import annotations
 
 import pytest
 
-from samadcon.core.errors import InvalidRequest
-from samadcon.gpo import cse
+from samadcon.core.errors import Conflict, InvalidRequest
+from samadcon.gpo import container, cse, sysvol
 from samadcon.gpo.preferences import catalogue, store, xmlfile
 
 # The literal "SAMCON" appears throughout the fixtures below and is left alone
@@ -512,6 +512,82 @@ def test_a_file_with_an_unknown_element_is_not_rewritten() -> None:
     assert xmlfile.parse(printers, foreign.decode("utf-8")) == []
     with pytest.raises(InvalidRequest):
         store._refuse_unknown_elements(printers, foreign)
+
+
+def test_a_file_saved_as_utf16_reads_like_its_utf8_twin() -> None:
+    """The declaration and the byte order mark decide the encoding, not us."""
+    drives = catalogue.type_for("drives")
+    wide = DRIVES_XML.decode("utf-8").replace('encoding="utf-8"', 'encoding="utf-16"')
+
+    items = store._parse(drives, wide.encode("utf-16"))
+
+    assert len(items) == 2
+    assert items == store._parse(drives, DRIVES_XML)
+
+
+GPO_GUID = "{11111111-1111-1111-1111-111111111111}"
+
+
+class _Share:
+    """Just enough of a SYSVOL share for store.read and store.write."""
+
+    realm = "example.test"
+
+    def __init__(self, files: dict[str, bytes]) -> None:
+        self.files = files
+
+    def resolve(self, base: str, relative: str) -> str | None:
+        path = sysvol.join(base, relative)
+        return path if path in self.files else None
+
+    def read(self, path: str) -> bytes:
+        return self.files[path]
+
+    def makedirs(self, path: str) -> None:
+        pass
+
+    def write(self, path: str, data: bytes) -> None:
+        self.files[path] = data
+
+    def unlink(self, path: str) -> None:
+        del self.files[path]
+
+
+NEW_DRIVE = {"kind": "drive", "action": "U", "properties": {"letter": "P", "path": "\\\\srv\\p"}}
+
+
+@pytest.mark.parametrize("sent", [[], [NEW_DRIVE]], ids=["clear", "replace"])
+def test_an_unreadable_file_is_not_overwritten(
+    monkeypatch: pytest.MonkeyPatch, sent: list[dict]
+) -> None:
+    """A damaged Drives.xml read as empty, and the next save replaced it."""
+    drives = catalogue.type_for("drives")
+    gpo = {
+        "dn": "CN=" + GPO_GUID + ",CN=Policies,CN=System,DC=example,DC=test",
+        "name": GPO_GUID,
+        "version": 5,
+        "path": "\\\\example.test\\sysvol\\example.test\\Policies\\" + GPO_GUID,
+        "display_name": "Drives",
+    }
+    path = sysvol.join(sysvol.gpo_path("example.test", GPO_GUID), drives.path("User"))
+    damaged = DRIVES_XML[: len(DRIVES_XML) // 2]
+    share = _Share({path: damaged})
+
+    calls: list[str] = []
+    monkeypatch.setattr(container, "get_gpo", lambda conn, dn: dict(gpo))
+    monkeypatch.setattr(sysvol, "sysvol_for", lambda conn: share)
+    monkeypatch.setattr(cse, "register_pairs", lambda *a, **k: calls.append("register"))
+    monkeypatch.setattr(
+        container, "bump_version", lambda *a, **k: calls.append("bump") or dict(gpo)
+    )
+
+    with pytest.raises(Conflict) as refused:
+        store.write(None, gpo["dn"], "drives", "User", sent)
+
+    assert refused.value.code == "preference_unreadable"
+    assert share.files == {path: damaged}
+    assert calls == []
+    assert store.read(None, gpo["dn"], "drives", "User")["unreadable"] is True
 
 
 def test_a_group_carries_its_members_as_a_nested_block() -> None:

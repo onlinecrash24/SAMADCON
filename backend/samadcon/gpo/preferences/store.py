@@ -46,6 +46,7 @@ def read(conn: DirectoryConnection, dn: str, type_id: str, half: str) -> dict[st
         "type": preference.id,
         "half": half,
         "present": raw is not None,
+        "unreadable": _unreadable(raw),
         "version_number": gpo["version"],
         "items": public(_parse(preference, raw)),
     }
@@ -62,6 +63,7 @@ def read_all(conn: DirectoryConnection, dn: str) -> dict[str, Any]:
             raw = _read_file(conn, gpo, preference, half)
             halves[half] = {
                 "present": raw is not None,
+                "unreadable": _unreadable(raw),
                 "items": public(_parse(preference, raw)),
             }
         types[preference.id] = {"halves": halves}
@@ -101,6 +103,7 @@ def write(
     current = share.read(resolved) if resolved else None
 
     if current is not None:
+        _refuse_unreadable(preference, current)
         _refuse_unknown_elements(preference, current)
 
     existing = {item["uid"]: item for item in _parse(preference, current) if item["uid"]}
@@ -468,7 +471,30 @@ def public(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _parse(preference: PreferenceType, raw: bytes | None) -> list[dict[str, Any]]:
-    return xmlfile.parse(preference, raw.decode("utf-8", "replace")) if raw else []
+    # The bytes, not a string decoded as UTF-8: the file's own declaration and
+    # byte order mark say how it is encoded, and a UTF-16 file decoded as UTF-8
+    # does not parse at all.
+    return xmlfile.parse(preference, raw) if raw else []
+
+
+def _unreadable(raw: bytes | None) -> bool:
+    return bool(raw) and not xmlfile.readable(raw)
+
+
+def _refuse_unreadable(preference: PreferenceType, raw: bytes) -> None:
+    """A file that does not parse is not replaced.
+
+    It reads as no items, so a write would replace whatever it holds — drive
+    maps, group memberships, their targeting — with only what the browser
+    sent, and nobody would have seen what was lost.
+    """
+    if _unreadable(raw):
+        raise Conflict(
+            "This preference file cannot be read, so it is not overwritten.",
+            code="preference_unreadable",
+            hint="Check or repair the file on SYSVOL, or edit it in GPMC.",
+            context={"type": preference.id},
+        )
 
 
 def _refuse_unknown_elements(preference: PreferenceType, raw: bytes) -> None:
@@ -477,7 +503,7 @@ def _refuse_unknown_elements(preference: PreferenceType, raw: bytes) -> None:
     Reading skips it; writing would drop it. Refusing keeps a policy that some
     newer console produced intact instead of quietly cutting it down.
     """
-    unknown = xmlfile.unknown_tags(preference, raw.decode("utf-8", "replace"))
+    unknown = xmlfile.unknown_tags(preference, raw)
     if unknown:
         raise InvalidRequest(
             "This file holds settings this version cannot edit.",
