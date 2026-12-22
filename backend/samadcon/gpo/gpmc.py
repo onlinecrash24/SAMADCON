@@ -345,6 +345,12 @@ def find_links(conn: DirectoryConnection, guid: str) -> list[dict[str, Any]]:
                 attrs=["distinguishedName", "name", "objectClass", "gPLink", "gPOptions"],
             )
         except Exception:
+            # Only the configuration partition, where site links live, may
+            # fail quietly. A failed search of the domain is not "no links":
+            # deleting a policy trusts this answer to decide whether it is
+            # still linked, and an empty list there deleted a linked one.
+            if base != conn.info.config_dn:
+                raise
             logger.debug("cannot search %s for links", base, exc_info=True)
             continue
 
