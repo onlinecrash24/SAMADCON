@@ -427,7 +427,15 @@ def write_many(
         updated = set_value(text, section, key, value)
         text = updated.decode("utf-16")
     if current is not None and updated == BOM + current.encode("utf-16-le"):
-        return {"dn": dn, "changed": False, "version": gpo["version"]}
+        # The file may be from an earlier save that failed before the
+        # extension was registered or the version advanced.
+        registered = cse.register(conn, dn, "Machine", cse.SECURITY_CSE, cse.SECURITY_TOOL)
+        after = container.complete_save(
+            conn, dn, gpo, half="Machine", registration_changed=registered is not None
+        )
+        if after is None:
+            return {"dn": dn, "changed": False, "version": gpo["version"]}
+        return {"dn": dn, "changed": True, "version": after["version"]}
     if any(key in _LOCKOUT_KEYS for key in changes):
         check_lockout(parse(text or ""))
 

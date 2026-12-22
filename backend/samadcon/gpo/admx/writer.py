@@ -166,8 +166,17 @@ def apply_state(
         # apply, and returning here first left no way back. `current` is
         # already in hand, so this costs no extra read, and the attribute is
         # written only when it actually disagrees.
-        register_extension(conn, dn, half, present=bool(current))
-        return {"dn": dn, "changed": False, "version": gpo["version"]}
+        #
+        # The same goes for the version: a save that wrote Registry.pol and
+        # then failed left an unchanged plan behind, with the registration
+        # missing or GPT.INI and versionNumber apart.
+        registered = register_extension(conn, dn, half, present=bool(current))
+        after = container.complete_save(
+            conn, dn, gpo, half=half, registration_changed=registered is not None
+        )
+        if after is None:
+            return {"dn": dn, "changed": False, "version": gpo["version"]}
+        return {"dn": dn, "changed": True, "version": after["version"]}
 
     remaining = write_entries(conn, dn, gpo, half, current, plan)
     register_extension(conn, dn, half, present=bool(remaining))
