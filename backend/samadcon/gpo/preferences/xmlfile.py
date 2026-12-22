@@ -74,8 +74,25 @@ _ATTRIBUTE_ESCAPES = {'"': "&quot;", "\r": "&#13;", "\n": "&#10;", "\t": "&#9;"}
 # ---------------------------------------------------------------------------
 
 
-def parse(preference: PreferenceType, text: str) -> list[dict[str, Any]]:
+def readable(text: str | bytes) -> bool:
+    """Whether the file parses as XML at all.
+
+    `parse` answers an unreadable file with no items, which is the same answer
+    as an empty one. A caller about to replace the file has to tell the two
+    apart, or it overwrites settings it never saw.
+    """
+    try:
+        ElementTree.fromstring(text)
+    except ElementTree.ParseError:
+        return False
+    return True
+
+
+def parse(preference: PreferenceType, text: str | bytes) -> list[dict[str, Any]]:
     """The items of one preference file, in the order the file holds them.
+
+    Give it the file's bytes: then the XML declaration and the byte order mark
+    decide the encoding, and a file saved as UTF-16 reads like its UTF-8 twin.
 
     Elements of a kind this build does not know are skipped rather than
     guessed at — but they are only skipped on the way *in*. Writing a file
@@ -97,7 +114,7 @@ def parse(preference: PreferenceType, text: str) -> list[dict[str, Any]]:
     return items
 
 
-def unknown_tags(preference: PreferenceType, text: str) -> list[str]:
+def unknown_tags(preference: PreferenceType, text: str | bytes) -> list[str]:
     """Element names in the file that this build has no kind for.
 
     `parse` skips them; a caller about to rewrite the file needs to know they
