@@ -50,6 +50,11 @@ DEFAULT_DISABLED = Value("decimal", 0)
 DELETE_PREFIX = "**del."
 DELETE_DATA = " "
 
+# What GPMC writes in front of a list that replaces rather than adds to what
+# is there: "delete every value under this key first". It is part of the list
+# it precedes, not a setting of its own.
+DELETE_ALL_VALUES = "**delvals."
+
 
 def deletion_of(value_name: str) -> str:
     return f"{DELETE_PREFIX}{value_name}"
@@ -386,6 +391,11 @@ def claims(policy: Policy, key: str, value_name: str) -> bool:
             continue
 
         if element.kind == "list":
+            # GPMC's marker under the list's key belongs to the list. Left
+            # behind, it would keep wiping that key on every client, including
+            # values a GPO of lower precedence writes there.
+            if value_name.lower() == DELETE_ALL_VALUES:
+                return True
             if element.explicit_value:
                 # Any value under the list's own key belongs to it — that is
                 # what an explicit list means, and it is why templates give
@@ -550,10 +560,12 @@ def _list_values(
     element: Element, key: str, index: dict[tuple[str, str], Any]
 ) -> Any:
     if element.explicit_value:
+        # Markers such as "**delvals." are instructions to the client, not
+        # rows of the list; shown as one, they could be renamed or deleted.
         found = {
             entry["value"]: entry["data"]
             for (entry_key, _), entry in index.items()
-            if entry_key == key
+            if entry_key == key and not entry["value"].startswith("**")
         }
         return found or None
 
@@ -585,11 +597,17 @@ def plan(policy: Policy, current: list[dict[str, Any]], desired: list[Entry]) ->
     """
     wanted = {entry.ident: entry for entry in desired}
     result = Plan(set=list(wanted.values()))
+    # A list that is still written keeps a "**delvals." marker GPMC put in
+    # front of it: the marker is what makes the list replace rather than add
+    # to the values on the client. Only when the list goes does the marker go.
+    written_keys = {key for key, _ in wanted}
 
     # Whatever this policy owns and no longer wants goes — including any
     # "**del." markers it left behind, which are its own entries too.
     for entry in owned(policy, current):
         ident = (entry["key"].lower(), entry["value"].lower())
+        if ident[1] == DELETE_ALL_VALUES and ident[0] in written_keys:
+            continue
         if ident not in wanted:
             result.remove.append(Entry(key=entry["key"], value_name=entry["value"]))
 
